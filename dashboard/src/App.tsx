@@ -19,7 +19,7 @@ import { OverviewPanel } from "./components/Overview";
 import { ProcessPanel } from "./components/ProcessPanel";
 import { SeriesPanel } from "./components/SeriesPanel";
 import { formatDateTime } from "./format";
-import { estimateServerFlops } from "./shared/flops";
+import { estimateServerFlops, formatTflops } from "./shared/flops";
 import type { MetaResponse, OverviewResponse } from "./shared/types";
 import { useTheme } from "./theme";
 
@@ -86,7 +86,6 @@ export function App() {
   const [busy, setBusy] = useState(false);
   const [nonce, setNonce] = useState(0);
   const [route, setRoute] = useState<Route>(parseRoute);
-  const [hostQuery, setHostQuery] = useState("");
   const [selected, setSelected] = useState(() => {
     const initial = parseRoute();
     if (initial.alias) return initial.alias;
@@ -212,24 +211,12 @@ export function App() {
       mode: server.mode,
       flopsTotal: null,
     }));
-  const query = hostQuery.trim().toLowerCase();
-  const visibleHosts = hostRows.filter(
-    (host) =>
-      !query ||
-      [
-        host.alias,
-        host.hostMeta?.hostname ?? "",
-        host.location ?? "",
-        host.rack ?? "",
-        host.note ?? "",
-      ].some((value) => value.toLowerCase().includes(query)),
-  ).sort(
+  const visibleHosts = [...hostRows].sort(
     (a, b) =>
       Number(a.status === "inventory") - Number(b.status === "inventory") ||
       (b.flopsTotal ?? -1) - (a.flopsTotal ?? -1) ||
       a.alias.localeCompare(b.alias),
   );
-
   const selectedServer = overview?.servers.find((server) => server.alias === selected) ?? null;
   const selectedInventory =
     selectedServer?.status === "inventory" ||
@@ -237,6 +224,9 @@ export function App() {
     selectedServer?.enabled === false;
   const generated = overview?.generatedAt ?? meta.generatedAt;
   const isFleet = route.view === "fleet";
+  const selectedFlops = selectedServer
+    ? estimateServerFlops(selectedServer).totalTflops
+    : null;
 
   const title = isFleet ? "服务器总览" : (selectedServer?.alias ?? "主机");
 
@@ -273,17 +263,7 @@ export function App() {
         </nav>
 
         <div className="side-block">
-          <div className="side-label">
-            主机{hostQuery ? `（${visibleHosts.length}）` : ""}
-          </div>
-          <input
-            className="side-search"
-            type="search"
-            value={hostQuery}
-            placeholder="搜索主机 / 备注"
-            aria-label="搜索主机"
-            onChange={(event) => setHostQuery(event.target.value)}
-          />
+          <div className="side-label">主机</div>
           <div className="host-list">
             {visibleHosts.map((host) => (
               <button
@@ -304,9 +284,6 @@ export function App() {
                 </span>
               </button>
             ))}
-            {visibleHosts.length === 0 && (
-              <div className="side-empty">没有匹配的主机</div>
-            )}
           </div>
         </div>
 
@@ -342,6 +319,11 @@ export function App() {
             <h1>{title}</h1>
           </div>
           <div className="header-actions">
+            {!isFleet && selectedServer && (
+              <span className="compute-pill" title="理论 FP32 峰值估算">
+                算力 ≈ {formatTflops(selectedFlops)}
+              </span>
+            )}
             <div className="mono updated" title="仅手动刷新，不会自动重扫">
               <span>{formatDateTime(generated)}</span>
               <span className="muted">手动刷新</span>
@@ -443,10 +425,6 @@ export function App() {
           <ProcessPanel meta={meta} server={selected} reloadToken={nonce} />
         )}
 
-        <footer className="page-footer">
-          <span>ivitals</span>
-          <span className="mono">{meta.configPath}</span>
-        </footer>
       </main>
     </div>
   );

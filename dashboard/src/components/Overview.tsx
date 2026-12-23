@@ -1,6 +1,5 @@
 import {
   formatBytes,
-  formatDateTime,
   formatDuration,
   formatPercent,
   formatRate,
@@ -9,7 +8,7 @@ import {
 } from "../format";
 import { ASCII_LOGOS } from "../shared/asciiLogos";
 import { collectorErrorSummary } from "../shared/collectorError";
-import { estimateServerFlops, formatTflops } from "../shared/flops";
+import { estimateServerFlops } from "../shared/flops";
 import type { OverviewServer } from "../shared/types";
 
 const STATUS_LABEL: Record<OverviewServer["status"], string> = {
@@ -127,11 +126,9 @@ function AsciiLogo({ os }: { os: string }) {
 
 function NeofetchCard({
   server,
-  flops,
   inventory,
 }: {
   server: OverviewServer;
-  flops: ReturnType<typeof estimateServerFlops>;
   inventory: boolean;
 }) {
   const host = server.hostMeta;
@@ -168,7 +165,6 @@ function NeofetchCard({
     ["Cores", cores],
     ["Memory", memory],
     ["GPU", gpuText],
-    ["Compute", `${formatTflops(flops.totalTflops)} (FP32)`],
     ["Location", [server.location, server.rack, server.category].filter(Boolean).join(" · ") || "—"],
   ];
   if (host?.arch) rows.push(["Arch", host.arch]);
@@ -239,7 +235,7 @@ export function OverviewPanel({
             <span className="section-meta mono">未接入采集</span>
           </div>
         </div>
-        <NeofetchCard server={server} flops={flops} inventory />
+        <NeofetchCard server={server} inventory />
         {server.note && <div className="notice warn">{server.note}</div>}
         <pre className="summary-text" title={flops.basis}>{flops.basis}</pre>
       </section>
@@ -268,7 +264,7 @@ export function OverviewPanel({
         >
           {offlineMessage}
         </div>
-        <NeofetchCard server={server} flops={flops} inventory={false} />
+        <NeofetchCard server={server} inventory={false} />
       </section>
     );
   }
@@ -308,7 +304,7 @@ export function OverviewPanel({
         </div>
       )}
 
-      <NeofetchCard server={server} flops={flops} inventory={false} />
+      <NeofetchCard server={server} inventory={false} />
 
       <div className="host-stats">
         <Stat

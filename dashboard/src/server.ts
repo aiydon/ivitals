@@ -174,7 +174,6 @@ async function buildMeta(url: URL): Promise<MetaResponse> {
   return {
     generatedAt: Date.now(),
     dataDir: "data/",
-    configPath: "config.toml",
     intervalSecs: cfg.intervalSecs,
     processIntervalSecs: cfg.processIntervalSecs,
     dates,
@@ -753,13 +752,7 @@ async function buildSeries(url: URL): Promise<SeriesResponse> {
   const sizeByUtc = new Map(utcFiles.map((date, index) => [date, sizes[index]]));
   const existing = files.filter((_, index) => sizes[index] !== null);
   if (existing.length === 0) {
-    const discovered = await discoverAliases(utcDates);
-    throw new HttpError(
-      404,
-      `服务器 ${server} 在 ${from}..${to} 没有 metrics 文件；请检查别名或日期。存在数据的别名: ${
-        discovered.join(", ") || "无"
-      }`,
-    );
+    throw new HttpError(404, "该主机在所选时间段暂无采集数据");
   }
 
   const fromMs = localDayStartMs(from, tzOffset);
@@ -830,16 +823,7 @@ async function buildProcesses(url: URL): Promise<ProcessesResponse> {
     if (!best || ts > best.tsMs) best = { tsMs: ts, snapshot: candidate };
   }
   if (!best) {
-    const discovered = await discoverAliases(utcDates);
-    const detail = sawFile
-      ? `文件存在，但该本地日没有完整快照（采集可能中断）`
-      : `该本地日没有进程快照文件`;
-    throw new HttpError(
-      404,
-      `服务器 ${server} 在 ${date}：${detail}。可用日期: ${
-        localDates.slice(0, 8).join(", ") || "无"
-      }；存在数据的别名: ${discovered.join(", ") || "无"}`,
-    );
+    throw new HttpError(404, sawFile ? "该日期暂无完整进程快照" : "该日期暂无进程快照");
   }
 
   const snapshot = best.snapshot;
@@ -944,10 +928,7 @@ async function buildCores(url: URL): Promise<CoresResponse> {
   );
   const sizes = await Promise.all(files.map((f) => fileSize(f.path)));
   if (sizes.every((size) => size === null)) {
-    throw new HttpError(
-      404,
-      `服务器 ${server} 在 ${from}..${to} 没有 metrics 文件`,
-    );
+    throw new HttpError(404, "该主机在所选时间段暂无采集数据");
   }
   const sizeByUtc = new Map(utcFiles.map((date, index) => [date, sizes[index]]));
 

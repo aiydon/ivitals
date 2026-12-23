@@ -110,8 +110,8 @@ export function ProcessPanel({
       </div>
 
       {error && (
-        <div className="notice error">
-          <strong>进程快照读取失败</strong>
+        <div className="notice offline">
+          <strong>暂无可用数据</strong>
           <p>{error}</p>
         </div>
       )}

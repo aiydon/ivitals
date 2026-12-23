@@ -332,7 +332,6 @@ function gpuChartOption(data: SeriesResponse, theme: "dark" | "light"): Record<s
 function GpuChart({ data }: { data: SeriesResponse }) {
   const host = useRef<HTMLDivElement | null>(null);
   const chart = useRef<echarts.EChartsType | null>(null);
-  const keyRef = useRef("");
   const { theme } = useTheme();
   const hasData = data.points.some(
     (point) => point.gpuTemp !== null || point.gpuPower !== null,
@@ -937,8 +936,8 @@ export function SeriesPanel({
       </div>
 
       {error && (
-        <div className="notice error">
-          <strong>时序读取失败</strong>
+        <div className="notice offline">
+          <strong>暂无可用数据</strong>
           <p>{error}</p>
         </div>
       )}

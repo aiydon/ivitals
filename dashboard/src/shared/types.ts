@@ -30,7 +30,6 @@ export interface ServerInfo extends ServerMetaFields {
 export interface MetaResponse {
   generatedAt: number;
   dataDir: string;
-  configPath: string;
   intervalSecs: number;
   processIntervalSecs: number;
   dates: string[];

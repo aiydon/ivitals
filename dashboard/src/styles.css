@@ -267,28 +267,6 @@ p {
   overflow-y: auto;
 }
 
-.side-search {
-  width: calc(100% - 20px);
-  height: 30px;
-  margin: 0 10px 8px;
-  padding: 0 9px;
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  background: var(--raised);
-  color: var(--fg);
-  font-size: 11px;
-}
-
-.side-search::placeholder {
-  color: var(--muted);
-}
-
-.side-empty {
-  padding: 10px;
-  color: var(--muted);
-  font-size: 11px;
-}
-
 .host-row {
   display: flex;
   flex-direction: column;
@@ -413,12 +391,6 @@ h1 {
   font-weight: 500;
   letter-spacing: -0.02em;
   line-height: 1.15;
-}
-
-.lede {
-  margin-top: 6px;
-  font-size: 12px;
-  color: var(--muted);
 }
 
 .header-actions {
@@ -1569,23 +1541,6 @@ tbody tr:hover {
   margin-top: 4px;
 }
 
-.page-footer {
-  display: flex;
-  justify-content: space-between;
-  gap: 18px;
-  margin-top: 32px;
-  padding-top: 14px;
-  border-top: 1px solid var(--border);
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.page-footer .mono {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 
 /* ---------- breadcrumb + host tabs ---------- */
 
@@ -1653,13 +1608,6 @@ tbody tr:hover {
 }
 
 /* ---------- fleet KPIs ---------- */
-
-.section-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: none;
-}
 
 .kpi-strip {
   display: grid;
@@ -2011,10 +1959,6 @@ tbody tr:hover {
   }
 
 
-  .page-footer {
-    flex-direction: column;
-    gap: 4px;
-  }
 }
 
 /* ---------- server cards (overview inventory + live hosts) ---------- */
@@ -2319,4 +2263,45 @@ tbody tr:hover {
   .ascii-logo {
     font-size: 6.5px;
   }
+}
+
+
+.compute-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--accent);
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.card-title-flags,
+.fleet-title-flags {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.card-title strong {
+  flex: 1;
+  min-width: 0;
+}
+
+.gpu-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--secondary);
+  font-size: 10px;
+  line-height: 1.5;
+  white-space: nowrap;
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ClipboardCheck, Copy, LayoutGrid, List } from "lucide-react";
+import { LayoutGrid, List } from "lucide-react";
 
 import { api } from "../api";
 import { DateRangeBar } from "./DateRangeBar";
@@ -114,6 +114,11 @@ function weighted(
     }
   }
   return { avg: sum / weightSum, p95, max: max === -Infinity ? null : max };
+}
+
+function gpuBadgeCount(row: HostHistory): number {
+  if (row.gpus > 0) return row.gpus;
+  return row.status === "online" ? 0 : (row.gpuCount ?? 0);
 }
 
 const isInventoryServer = (server: OverviewServer) =>
@@ -328,25 +333,6 @@ function MiniMeter({ value, tone }: { value: number | null; tone?: string }) {
   );
 }
 
-function buildSummary(rows: HostHistory[], from: string, to: string): string {
-  const header =
-    "| 主机 | 位置 | 算力(FP32) | CPU 均值 | CPU p95 | 内存均值 | GPU 均值 | 磁盘峰值 | 覆盖 | 样本 | 最后数据 |\n|---|---|---|---|---|---|---|---|---|---|---|";
-  const body = rows.map(
-    (row) =>
-      `| ${row.alias}${row.hostMeta?.hostname ? ` (${row.hostMeta.hostname})` : ""} | ${
-        row.location ?? "—"
-      } | ${formatTflops(row.flops.totalTflops)} | ${
-        formatPercent(row.cpuAvg)
-      } | ${formatPercent(row.cpuP95)} | ${formatPercent(row.memAvg)} | ${
-        row.gpuAvg === null ? "无 GPU" : formatPercent(row.gpuAvg)
-      } | ${formatPercent(row.fsMax)} | ${
-        row.coverage === null ? "—" : `${row.coverage}%`
-      } | ${row.samples.toLocaleString()} | ${
-        row.lastPointMs === null ? "—" : formatDateTime(row.lastPointMs)
-      } |`,
-  );
-  return [`统计范围：${from} → ${to}（本地日期）`, "", header, ...body].join("\n");
-}
 
 function Kpi({
   label,
@@ -388,7 +374,6 @@ export function FleetPanel({
   const [rows, setRows] = useState<HostHistory[] | null>(null);
   const [scanning, setScanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState<"idle" | "ok" | "manual">("idle");
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<
     "all" | "online" | "issues" | "inventory"
@@ -573,17 +558,6 @@ export function FleetPanel({
     });
   }, [allRows, query, statusFilter]);
 
-  const copySummary = async () => {
-    if (!allRows) return;
-    try {
-      await navigator.clipboard.writeText(buildSummary(allRows, from, to));
-      setCopied("ok");
-    } catch {
-      setCopied("manual");
-    }
-    setTimeout(() => setCopied("idle"), 2500);
-  };
-
   if (loading) return <div className="empty-state">正在读取主机清单</div>;
 
   return (
@@ -591,16 +565,6 @@ export function FleetPanel({
       <div className="section-head">
         <div>
           <h2>历史分析</h2>
-        </div>
-        <div className="section-actions">
-          <button className="ghost" onClick={copySummary} disabled={!allRows}>
-            {copied === "ok" ? (
-              <ClipboardCheck size={14} strokeWidth={1.6} aria-hidden="true" />
-            ) : (
-              <Copy size={14} strokeWidth={1.6} aria-hidden="true" />
-            )}
-            {copied === "ok" ? "已复制" : "复制摘要"}
-          </button>
         </div>
       </div>
 
@@ -751,9 +715,16 @@ ${row.flops.basis}`,
               <span className="card-head">
                 <span className="card-title">
                   <strong>{row.alias}</strong>
-                  <span className={`status ${row.status}`}>
-                    <span className="status-dot" aria-hidden="true" />
-                    {STATUS_LABEL[row.status]}
+                  <span className="card-title-flags">
+                    {gpuBadgeCount(row) > 0 && (
+                      <span className="gpu-badge" title={`${gpuBadgeCount(row)} 张 GPU`}>
+                        🎮 {gpuBadgeCount(row)}
+                      </span>
+                    )}
+                    <span className={`status ${row.status}`}>
+                      <span className="status-dot" aria-hidden="true" />
+                      {STATUS_LABEL[row.status]}
+                    </span>
                   </span>
                 </span>
                 <span className="card-sub" title={row.note ?? row.remark}>
@@ -857,9 +828,16 @@ ${row.flops.basis}`,
               >
                 <span className="fleet-title">
                   <strong>{row.alias}</strong>
-                  <span className={`status ${row.status}`}>
-                    <span className="status-dot" aria-hidden="true" />
-                    {STATUS_LABEL[row.status]}
+                  <span className="fleet-title-flags">
+                    {gpuBadgeCount(row) > 0 && (
+                      <span className="gpu-badge" title={`${gpuBadgeCount(row)} 张 GPU`}>
+                        🎮 {gpuBadgeCount(row)}
+                      </span>
+                    )}
+                    <span className={`status ${row.status}`}>
+                      <span className="status-dot" aria-hidden="true" />
+                      {STATUS_LABEL[row.status]}
+                    </span>
                   </span>
                 </span>
                 <span className="fleet-sub">
@@ -1013,13 +991,6 @@ ${row.flops.basis}`,
         </div>
       )}
 
-      {copied === "manual" && (
-        <div className="notice warn">
-          <strong>当前为 http 内网地址，浏览器不允许自动写剪贴板</strong>
-          <p>下面是可直接选中的 Markdown 摘要：</p>
-          <pre className="summary-text">{buildSummary(allRows ?? [], from, to)}</pre>
-        </div>
-      )}
 
     </section>
   );
