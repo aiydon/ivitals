@@ -32,6 +32,7 @@ export interface MetaResponse {
   dataDir: string;
   intervalSecs: number;
   processIntervalSecs: number;
+  detailAuthRequired: boolean;
   dates: string[];
   servers: ServerInfo[];
   warnings: string[];

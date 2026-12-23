@@ -11,7 +11,7 @@ import {
   Timer,
 } from "lucide-react";
 
-import { api } from "./api";
+import { api, login, setAuthToken } from "./api";
 import { CorePanel } from "./components/CorePanel";
 import { FleetPanel } from "./components/Fleet";
 import { OverviewPanel } from "./components/Overview";
@@ -58,6 +58,59 @@ function StatusDot({ status }: { status: string }) {
   return <span className={`status-dot ${status}`} aria-hidden="true" />;
 }
 
+function readStoredToken(): string {
+  let token = "";
+  try {
+    token = sessionStorage.getItem("ivitals-detail-token") ?? "";
+  } catch {
+    // Ignore storage failures.
+  }
+  setAuthToken(token);
+  return token;
+}
+
+function DetailLogin({ alias, onLogin }: { alias: string; onLogin: (token: string) => void }) {
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      const token = await login(password);
+      setError(null);
+      onLogin(token);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="panel detail-login">
+      <h2>查看 {alias} 详情</h2>
+      <p className="section-sub">总览公开可见；主机详情需要密码。</p>
+      <form className="login-form" onSubmit={submit}>
+        <input
+          className="fleet-search login-input"
+          type="password"
+          value={password}
+          placeholder="请输入详情访问密码"
+          aria-label="详情访问密码"
+          autoFocus
+          onChange={(event) => setPassword(event.target.value)}
+        />
+        <button type="submit" disabled={busy || password.length === 0}>
+          {busy ? "验证中…" : "登录"}
+        </button>
+      </form>
+      {error && <div className="notice error">{error}</div>}
+    </section>
+  );
+}
+
 interface HostRow {
   alias: string;
   status: string;
@@ -85,6 +138,7 @@ export function App() {
   const [overviewError, setOverviewError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [nonce, setNonce] = useState(0);
+  const [detailToken, setDetailToken] = useState(readStoredToken);
   const [route, setRoute] = useState<Route>(parseRoute);
   const [selected, setSelected] = useState(() => {
     const initial = parseRoute();
@@ -96,6 +150,40 @@ export function App() {
     }
   });
   const { theme, toggle } = useTheme();
+
+  useEffect(() => {
+    const onAuthRequired = () => {
+      setDetailToken("");
+      setAuthToken("");
+      try {
+        sessionStorage.removeItem("ivitals-detail-token");
+      } catch {
+        // Ignore storage failures.
+      }
+    };
+    window.addEventListener("ivitals-auth-required", onAuthRequired);
+    return () => window.removeEventListener("ivitals-auth-required", onAuthRequired);
+  }, []);
+
+  const handleLogin = (token: string) => {
+    setDetailToken(token);
+    setAuthToken(token);
+    try {
+      sessionStorage.setItem("ivitals-detail-token", token);
+    } catch {
+      // Ignore storage failures.
+    }
+  };
+
+  const logoutDetail = () => {
+    setDetailToken("");
+    setAuthToken("");
+    try {
+      sessionStorage.removeItem("ivitals-detail-token");
+    } catch {
+      // Ignore storage failures.
+    }
+  };
 
   const refresh = useCallback(async () => {
     setBusy(true);
@@ -316,6 +404,11 @@ export function App() {
               <span>{formatDateTime(generated)}</span>
               <span className="muted">手动刷新</span>
             </div>
+            {!isFleet && detailToken && (
+              <button type="button" className="ghost" onClick={logoutDetail}>
+                退出
+              </button>
+            )}
             <button
               className="ghost icon-button"
               onClick={toggle}
@@ -396,21 +489,27 @@ export function App() {
           />
         )}
 
-        {!isFleet && route.tab === "overview" && (
-          <OverviewPanel
-            server={selectedServer}
-            loading={!overview && !overviewError}
-            error={null}
-          />
-        )}
-        {!isFleet && route.tab === "telemetry" && (
-          <SeriesPanel meta={meta} server={selected} reloadToken={nonce} />
-        )}
-        {!isFleet && route.tab === "cores" && (
-          <CorePanel meta={meta} server={selected} reloadToken={nonce} />
-        )}
-        {!isFleet && route.tab === "processes" && (
-          <ProcessPanel meta={meta} server={selected} reloadToken={nonce} />
+        {!isFleet && meta.detailAuthRequired && !detailToken ? (
+          <DetailLogin alias={selected} onLogin={handleLogin} />
+        ) : (
+          <>
+            {!isFleet && route.tab === "overview" && (
+              <OverviewPanel
+                server={selectedServer}
+                loading={!overview && !overviewError}
+                error={null}
+              />
+            )}
+            {!isFleet && route.tab === "telemetry" && (
+              <SeriesPanel meta={meta} server={selected} reloadToken={nonce} />
+            )}
+            {!isFleet && route.tab === "cores" && (
+              <CorePanel meta={meta} server={selected} reloadToken={nonce} />
+            )}
+            {!isFleet && route.tab === "processes" && (
+              <ProcessPanel meta={meta} server={selected} reloadToken={nonce} />
+            )}
+          </>
         )}
 
       </main>

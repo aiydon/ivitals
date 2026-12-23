@@ -53,9 +53,11 @@ make clean     # 仅删除 dashboard/dist，不触碰 ../data
 长时间运行时用 `make start-bg`：进程以 `setsid nohup` 脱离终端，关闭 SSH 或终端不会退出；
 日志在 `dashboard/ivitals.log`。看板不会自动重试或轮询，需要手动刷新。
 
-**安全**：看板是纯只读的——只接受 GET/HEAD（其余返回 405），只读取 JSONL，
-不会连接或操控任何被监控主机。默认无鉴权，会暴露主机名、进程命令行和路径；
-建议启用 HTTP Basic 鉴权：
+**安全**：看板是纯只读的——只读 JSONL，不会连接或操控任何被监控主机。
+总览公开可见；主机详情需要 `config.toml` 中 `[global] dashboard_password` 设置的密码登录。
+`/api/processes` 和 `/api/cores` 需要登录后发放的 Bearer token；
+`/api/series` 提供聚合趋势，供公开总览使用。
+仍可额外启用 HTTP Basic 鉴权：
 
 ```bash
 IVITALS_AUTH_USER=view IVITALS_AUTH_PASS='***' make start-bg
