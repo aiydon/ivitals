@@ -42,6 +42,20 @@ pub struct Server {
     /// Free-form human note (placement/owner). Not used by the collector.
     #[serde(default)]
     pub note: Option<String>,
+    /// Business/management/LAN addresses and MACs for ops lookup.
+    #[serde(default)]
+    pub network: Vec<NetworkAddress>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NetworkAddress {
+    #[serde(default)]
+    pub role: Option<String>,
+    #[serde(default)]
+    pub ip: Option<String>,
+    #[serde(default)]
+    pub mac: Option<String>,
 }
 
 fn default_connect_timeout() -> u64 {
@@ -310,6 +324,10 @@ alias = "math2"
 mode = "remote"
 host = "math2"
 user = "monitor"
+network = [
+  { role = "business", ip = "10.0.0.2", mac = "aa:bb:cc:dd:ee:ff" },
+  { role = "management", ip = "10.0.0.3", mac = "aa:bb:cc:dd:ee:00" },
+]
 "#
         .to_string()
     }
@@ -319,6 +337,8 @@ user = "monitor"
         let cfg: Config = toml::from_str(&sample()).unwrap();
         cfg.validate().unwrap();
         assert_eq!(cfg.servers.len(), 2);
+        assert_eq!(cfg.servers[1].network.len(), 2);
+        assert_eq!(cfg.servers[1].network[0].role.as_deref(), Some("business"));
         assert!(cfg.extras.cpu_detail);
         assert_eq!(cfg.extras.gpu_detail, GpuDetailMode::Auto);
     }

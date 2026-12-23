@@ -65,6 +65,11 @@ connect_timeout_secs = 5   # defaults shown
 exec_timeout_secs = 15     # WinRM entries use 60
 interval_secs = 15         # optional per-server metrics interval
 note = "M-B1001 机房 · 机柜1" # human note (placement/owner)
+# optional network inventory; multiple entries/roles are supported
+network = [
+  { role = "business", ip = "10.16.122.147", mac = "c4:cb:e1:d1:b4:29" },
+  { role = "management", ip = "10.16.110.73", mac = "28:00:af:f6:6e:84" },
+]
 ```
 
 ### Connection semantics
@@ -88,13 +93,16 @@ note = "M-B1001 机房 · 机柜1" # human note (placement/owner)
     (`scripts/windows/bootstrap_winrm.py`) once.
 
 Secrets never live in `config.toml`: password files contain one password per
-line and should be `chmod 600`. WinRM helper timeouts are `exec_timeout_secs`
+line and should be `chmod 600`. `config.toml` itself contains only credential
+file paths; the dashboard API exposes `host`, `note` and `network` (IP/MAC)
+only, never `user`, `key_file`, `password_file` or password contents. WinRM helper timeouts are `exec_timeout_secs`
 (default per host; WinRM entries use 60s), enforced by pywinrm/socket timeouts
 and an outer `timeout --signal=KILL`; PowerShell scripts are zlib-compressed
 before WinRM encoding to stay below the Windows command-line limit.
 
-Hardware identity (CPU model/cores, memory, GPU models, OS/kernel) is **not**
-configured here. It is collected into `{alias}-host.jsonl` at startup and
+`network` is optional display metadata for operations (IP/MAC lookup); for hosts
+without it the dashboard falls back to the connection `host`. Hardware identity
+(CPU model/cores, memory, GPU models, OS/kernel) is **not** configured here. It is collected into `{alias}-host.jsonl` at startup and
 re-probed every 10 minutes, then cached by the dashboard. If a host has never
 been reached, CPU/GPU/内存/算力 are shown as unknown rather than guessed from
 config. Repaired/removed GPUs and OS reinstalls are reflected in the next host

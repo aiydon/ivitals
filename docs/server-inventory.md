@@ -3,7 +3,7 @@
 来源：本地整理的《数学系M-B1001机房服务器》与《检测中心服务器信息》表格。密码/密钥等敏感信息不写入仓库；
 WinRM 密码放在 `~/.config/ivitals/winrm/<alias>.pw`，SSH 密码文件放在 `~/.config/ivitals/ssh/<alias>.pw`，SSH 公钥使用 `~/.ssh/id_ed25519`。
 
-`config.toml` 只描述连接与备注（machine-readable）：`alias`、`mode`、`host`、`port`、`user`、`key_file`/`password_file`、超时/间隔、`note`。
+`config.toml` 只描述连接与运维备注（machine-readable）：`alias`、`mode`、`host`、`port`、`user`、`key_file`/`password_file`、超时/间隔、`note`、`network`（可多个 `{role, ip, mac}`，包含业务地址/管理口等）。
 CPU/GPU/内存/OS 等硬件信息不写在配置里；采集器每 10 分钟写入 `{alias}-host.jsonl` 作为运行时缓存，看板优先展示缓存/实时数据；
 从未成功采集过的主机显示“未知”，避免配置与实际硬件不一致。注释掉一个 `[[servers]]` 块即可停止监控它（没有 enabled/inventory 开关）。
 

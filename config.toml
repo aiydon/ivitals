@@ -9,6 +9,11 @@
 #       host, user, port (default 5985), password_file (required)
 #
 # Auth secrets are never stored here: point to local files instead.
+# Optional network inventory (multiple addresses/MACs per host):
+# network = [
+#   { role = "business", ip = "10.0.0.10", mac = "aa:bb:cc:dd:ee:ff" },
+#   { role = "management", ip = "10.0.0.11", mac = "aa:bb:cc:dd:ee:00" },
+# ]
 # Timeouts default to connect 5s / exec 15s; set them per server if needed.
 schema_version = 2
 
@@ -38,7 +43,10 @@ host = "10.16.122.147"
 user = "iydon"
 key_file = "~/.ssh/id_ed25519"
 note = "M-B1001 机房 · 机柜1"
-
+network = [
+  { role = "business", ip = "10.16.122.147", mac = "c4:cb:e1:d1:b4:29" },
+  { role = "management", ip = "10.16.110.73", mac = "28:00:af:f6:6e:84" },
+]
 
 [[servers]]
 alias = "mb1001-r2-106-80"
@@ -47,7 +55,10 @@ host = "10.16.106.80"
 user = "amax"
 key_file = "~/.ssh/id_ed25519"
 note = "M-B1001 机房 · 机柜2"
-
+network = [
+  { role = "business", ip = "10.16.106.80", mac = "18:9b:a5:89:f0:ac" },
+  { role = "management", ip = "10.16.106.72", mac = "18:9b:a5:89:1d:12" },
+]
 
 [[servers]]
 alias = "mb1001-r3-33-177"
@@ -56,7 +67,10 @@ host = "10.16.33.177"
 user = "amax"
 key_file = "~/.ssh/id_ed25519"
 note = "M-B1001 机房 · 机柜3"
-
+network = [
+  { role = "business", ip = "10.16.33.177", mac = "18:9b:a5:87:fa:9e" },
+  { role = "management", ip = "10.16.103.78", mac = "18:9b:a5:86:b9:50" },
+]
 
 [[servers]]
 alias = "zdzx-18-24"
@@ -65,7 +79,10 @@ host = "172.18.18.24"
 user = "cuishumo"
 key_file = "~/.ssh/id_ed25519"
 note = "检测中心"
-
+network = [
+  { role = "business", ip = "172.18.18.24", mac = "dc:f4:01:e7:bc:10" },
+  { role = "management", ip = "172.18.18.66", mac = "f4:02:70:c9:f0:bc" },
+]
 
 [[servers]]
 alias = "sinotruk"
@@ -84,7 +101,9 @@ host = "10.25.179.122"
 user = "iydon"
 key_file = "~/.ssh/id_ed25519"
 note = "10.25 网络"
-
+network = [
+  { role = "business", ip = "10.25.179.122" },
+]
 
 [[servers]]
 alias = "frp"
@@ -108,7 +127,10 @@ note = "外部数据节点"
 alias = "local"
 mode = "local"
 note = "本地工作站"
-
+network = [
+  { role = "lan", ip = "10.16.71.12", mac = "02:aa:bb:cc:dd:ee" },
+  { role = "wifi", ip = "10.33.177.141", mac = "02:aa:bb:cc:dd:ef" },
+]
 
 [[servers]]
 alias = "mb1001-r1-22-228"
@@ -119,7 +141,10 @@ password_file = "~/.config/ivitals/winrm/mb1001-r1-22-228.pw"
 exec_timeout_secs = 60
 interval_secs = 15
 note = "M-B1001 机房 · 机柜1"
-
+network = [
+  { role = "business", ip = "10.16.22.228", mac = "8c:84:74:65:c9:f0" },
+  { role = "management", ip = "10.16.123.181", mac = "c4:d6:d3:5b:30:20" },
+]
 
 [[servers]]
 alias = "mb1001-r1-26-126"
@@ -130,7 +155,10 @@ password_file = "~/.config/ivitals/winrm/mb1001-r1-26-126.pw"
 exec_timeout_secs = 60
 interval_secs = 15
 note = "M-B1001 机房 · 机柜1"
-
+network = [
+  { role = "business", ip = "10.16.26.126", mac = "8c:84:74:65:ca:30" },
+  { role = "management", ip = "10.16.116.210", mac = "c4:d6:d3:5b:2e:ca" },
+]
 
 [[servers]]
 alias = "mb1001-r1-123-225"
@@ -141,7 +169,10 @@ password_file = "~/.config/ivitals/winrm/mb1001-r1-123-225.pw"
 exec_timeout_secs = 60
 interval_secs = 15
 note = "M-B1001 机房 · 机柜1"
-
+network = [
+  { role = "business", ip = "10.16.123.225", mac = "c4:cb:e1:d1:b4:1b" },
+  { role = "management", ip = "10.16.84.21", mac = "28:00:af:f6:6f:b0" },
+]
 
 [[servers]]
 alias = "mb1001-r1-123-191"
@@ -152,7 +183,10 @@ password_file = "~/.config/ivitals/winrm/mb1001-r1-123-191.pw"
 exec_timeout_secs = 60
 interval_secs = 15
 note = "M-B1001 机房 · 机柜1"
-
+network = [
+  { role = "business", ip = "10.16.123.191", mac = "c4:cb:e1:d1:b5:ab" },
+  { role = "management", ip = "10.16.117.12", mac = "28:00:af:f6:6f:b6" },
+]
 
 [[servers]]
 alias = "mb1001-r2-86-105"
@@ -163,7 +197,10 @@ password_file = "~/.config/ivitals/winrm/mb1001-r2-86-105.pw"
 exec_timeout_secs = 60
 interval_secs = 15
 note = "M-B1001 机房 · 机柜2"
-
+network = [
+  { role = "business", ip = "10.16.86.105", mac = "18:9b:a5:87:f8:ee" },
+  { role = "management", ip = "10.16.100.5", mac = "18:9b:a5:87:16:69" },
+]
 
 [[servers]]
 alias = "mb1001-r2-98-23"
@@ -174,7 +211,10 @@ password_file = "~/.config/ivitals/winrm/mb1001-r2-98-23.pw"
 exec_timeout_secs = 60
 interval_secs = 15
 note = "M-B1001 机房 · 机柜2"
-
+network = [
+  { role = "business", ip = "10.16.98.23", mac = "18:9b:a5:87:cc:f6" },
+  { role = "management", ip = "10.16.113.89", mac = "18:9b:a5:86:5a:fa" },
+]
 
 [[servers]]
 alias = "mb1001-r2-52-28"
@@ -185,7 +225,10 @@ password_file = "~/.config/ivitals/winrm/mb1001-r2-52-28.pw"
 exec_timeout_secs = 60
 interval_secs = 15
 note = "M-B1001 机房 · 机柜2"
-
+network = [
+  { role = "business", ip = "10.16.52.28", mac = "18:9b:a5:87:ab:e7" },
+  { role = "management", ip = "10.16.61.80", mac = "18:9b:a5:86:38:24" },
+]
 
 [[servers]]
 alias = "mb1001-r2-99-248"
@@ -196,7 +239,10 @@ password_file = "~/.config/ivitals/winrm/mb1001-r2-99-248.pw"
 exec_timeout_secs = 60
 interval_secs = 15
 note = "M-B1001 机房 · 机柜2"
-
+network = [
+  { role = "business", ip = "10.16.99.248", mac = "18:9b:a5:87:af:eb" },
+  { role = "management", ip = "10.16.99.63", mac = "c4:d6:d3:5b:2e:ca" },
+]
 
 [[servers]]
 alias = "zdzx-18-26"
@@ -207,7 +253,10 @@ password_file = "~/.config/ivitals/winrm/zdzx-18-26.pw"
 exec_timeout_secs = 60
 interval_secs = 15
 note = "检测中心"
-
+network = [
+  { role = "business", ip = "172.18.18.26", mac = "dc:f4:01:e7:bf:88" },
+  { role = "management", ip = "172.18.18.65", mac = "f4:02:70:cc:54:4c" },
+]
 
 [[servers]]
 alias = "ljz-172-18-4-47"
@@ -218,7 +267,9 @@ password_file = "~/.config/ivitals/winrm/ljz-172-18-4-47.pw"
 exec_timeout_secs = 60
 interval_secs = 15
 note = "检测中心 · 李景治老师"
-
+network = [
+  { role = "business", ip = "172.18.4.47" },
+]
 
 [[servers]]
 alias = "ljz-172-18-4-46"
@@ -228,7 +279,9 @@ user = "root"
 key_file = "~/.ssh/id_ed25519"
 password_file = "~/.config/ivitals/ssh/ljz-172-18-4-46.pw"
 note = "检测中心 · 李景治老师"
-
+network = [
+  { role = "business", ip = "172.18.4.46" },
+]
 
 [[servers]]
 alias = "ljz-172-18-6-17"
@@ -238,3 +291,6 @@ user = "root"
 key_file = "~/.ssh/id_ed25519"
 password_file = "~/.config/ivitals/ssh/ljz-172-18-6-17.pw"
 note = "检测中心 · 李景治老师"
+network = [
+  { role = "business", ip = "172.18.6.17" },
+]

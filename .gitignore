@@ -10,3 +10,4 @@ ivitals.pid
 .winrm-venv/
 __pycache__/
 *.pyc
+*.pw
