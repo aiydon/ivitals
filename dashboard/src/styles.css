@@ -348,21 +348,6 @@ p {
   color: var(--ok);
 }
 
-.side-path {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.side-path span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .main {
   min-width: 0;
   padding: 28px 32px 48px;
@@ -1644,11 +1629,11 @@ tbody tr:hover {
 }
 
 .kpi-note {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   color: var(--muted);
   font-size: 11px;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .inline-link {
@@ -2134,15 +2119,28 @@ tbody tr:hover {
   border-top: 1px solid var(--border);
 }
 
-.card-flops {
+.compute-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
   color: var(--secondary);
-  font-size: 11px;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.card-flops strong {
-  color: var(--accent);
-  font-family: "IBM Plex Mono", ui-monospace, monospace;
-  font-weight: 500;
+.compute-chip svg {
+  flex: none;
+}
+
+.compute-chip.cpu {
+  color: var(--series-cpu);
+}
+
+.compute-chip.gpu {
+  color: var(--series-gpu);
 }
 
 @media (max-width: 760px) {

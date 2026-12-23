@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Cpu, LayoutGrid, List } from "lucide-react";
+import { Cpu, Gpu, LayoutGrid, List } from "lucide-react";
 
 import { api } from "../api";
 import { DateRangeBar } from "./DateRangeBar";
@@ -14,7 +14,7 @@ import {
   relativeTime,
 } from "../format";
 import { collectorErrorSummary } from "../shared/collectorError";
-import { estimateServerFlops, formatTflops, type FlopsEstimate } from "../shared/flops";
+import { estimateServerFlops, formatTflops, formatTflopsShort, type FlopsEstimate } from "../shared/flops";
 import { orderHosts } from "../shared/ordering";
 import type {
   GpuInfo,
@@ -672,7 +672,11 @@ export function FleetPanel({
           <Kpi
             label="GPU"
             value={String(totals.gpusOnline + totals.gpusInventory)}
-            note={`在线 ${totals.gpusOnline} · 清单 ${totals.gpusInventory}`}
+            note={
+              totals.gpusInventory > 0
+                ? `在线 ${totals.gpusOnline} · 清单 ${totals.gpusInventory}`
+                : `在线 ${totals.gpusOnline}`
+            }
             title={
               allRows
                 ?.filter((row) => row.gpus > 0)
@@ -683,7 +687,7 @@ export function FleetPanel({
           <Kpi
             label="算力估算"
             value={totals.flops > 0 ? formatTflops(totals.flops) : "—"}
-            note={`CPU ${formatTflops(totals.cpuFlops)} · GPU ${formatTflops(totals.gpuFlops)}`}
+            note={`CPU ${formatTflopsShort(totals.cpuFlops)} / GPU ${formatTflopsShort(totals.gpuFlops)}`}
             title={
               allRows
                 ?.filter((row) => row.flops.totalTflops !== null)
@@ -775,18 +779,15 @@ ${row.flops.basis}`,
                 </>
               )}
 
-              <span className="card-foot">
-                <span className="card-flops" title={row.flops.basis}>
-                  算力 ≈ <strong>{formatTflops(row.flops.totalTflops)}</strong>
+              <span className="card-foot" title={row.flops.basis}>
+                <span className="compute-chip cpu" title={`CPU 算力：${formatTflops(row.flops.cpuTflops)}`}>
+                  <Cpu size={11} strokeWidth={1.8} aria-hidden="true" />
+                  CPU×{row.flops.cpuCores ?? "—"} ({formatTflops(row.flops.cpuTflops)})
                 </span>
-                {gpuCountForRow(row) > 0 ? (
-                  <span className="gpu-indicator" title={`${gpuCountForRow(row)} 张 GPU`}>
-                    <Cpu size={11} strokeWidth={1.8} aria-hidden="true" />
-                    GPU×{gpuCountForRow(row)}
-                  </span>
-                ) : row.inventory ? (
-                  <span className="mono muted tiny">清单（未接入采集）</span>
-                ) : null}
+                <span className="compute-chip gpu" title={`GPU 算力：${formatTflops(row.flops.gpuTflops)}`}>
+                  <Gpu size={11} strokeWidth={1.8} aria-hidden="true" />
+                  GPU×{row.flops.gpuCount} ({formatTflops(row.flops.gpuTflops)})
+                </span>
               </span>
             </button>
           ))}

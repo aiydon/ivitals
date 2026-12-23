@@ -127,6 +127,12 @@ export function formatTflops(value: number | null): string {
   return `${value.toFixed(1)} TFLOPS`;
 }
 
+export function formatTflopsShort(value: number | null): string {
+  if (value === null || !Number.isFinite(value)) return "—";
+  if (value >= 1000) return `${(value / 1000).toFixed(2)}P`;
+  return `${value.toFixed(1)}T`;
+}
+
 
 /**
  * Estimate a configured host's compute from runtime data when available,

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  Database,
   Gauge,
   Grid3X3,
   LayoutDashboard,
@@ -281,10 +280,6 @@ export function App() {
           <div className="readonly">
             <ShieldCheck size={14} strokeWidth={1.5} aria-hidden="true" />
             <span>只读 · 手动刷新</span>
-          </div>
-          <div className="side-path mono" title={meta.dataDir}>
-            <Database size={13} strokeWidth={1.5} aria-hidden="true" />
-            <span>{meta.dataDir}</span>
           </div>
           <div
             className="mono tiny"
