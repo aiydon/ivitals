@@ -77,9 +77,9 @@ def run_ps_with_session(session, script):
     payload = base64.b64encode(raw).decode("ascii")
     wrapper = (
         "$d=[Convert]::FromBase64String('" + payload + "');"
-        "$m=[IO.MemoryStream]::new($d);"
-        "$g=[IO.Compression.DeflateStream]::new($m,[IO.Compression.CompressionMode]::Decompress);"
-        "$r=[IO.StreamReader]::new($g);"
+        "$m=New-Object IO.MemoryStream(,$d);"
+        "$g=New-Object IO.Compression.DeflateStream($m,[IO.Compression.CompressionMode]::Decompress);"
+        "$r=New-Object IO.StreamReader($g);"
         "$c=$r.ReadToEnd();$r.Close();Invoke-Expression $c"
     )
     res = session.run_ps(wrapper)
@@ -589,6 +589,64 @@ def processes(args):
     }
 
 
+
+def precheck_tcp(host, port, timeout):
+    """Fail fast with a classified error when the WinRM port is unreachable."""
+    wait = max(1, min(5, timeout))
+    try:
+        with socket.create_connection((host, port), timeout=wait):
+            return
+    except socket.gaierror as exc:
+        raise OSError(f"DNS resolve failed for {host}: {exc}") from exc
+    except ConnectionRefusedError as exc:
+        raise ConnectionRefusedError(f"Connection refused by {host}:{port}") from exc
+    except TimeoutError as exc:
+        raise TimeoutError(f"TCP connect to {host}:{port} timed out after {wait}s") from exc
+    except OSError as exc:
+        raise OSError(f"TCP connect to {host}:{port} failed: {exc}") from exc
+
+
+def classify_error(exc):
+    """Map transport/auth failures to stable diagnostic categories."""
+    name = type(exc).__name__.lower()
+    text = f"{type(exc).__name__}: {exc}"
+    low = text.lower()
+    if (
+        "invalidcredentials" in name
+        or "401" in text
+        or "unauthorized" in low
+        or "access is denied" in low
+        or "access denied" in low
+    ):
+        return "auth_failed"
+    if "dnserror" in low or "dns resolve" in low or "name or service not known" in low:
+        return "dns_error"
+    if (
+        "connecttimeout" in name
+        or "connect timeout" in low
+        or "connection timed out" in low
+        or ("tcp connect" in low and "timed out" in low)
+    ):
+        return "connect_timeout"
+    if (
+        "connectionrefused" in name
+        or "connection refused" in low
+        or "actively refused" in low
+    ):
+        return "port_closed"
+    if "readtimeout" in name or "timed out" in low or "timeout" in low:
+        return "timeout"
+    if "newconnectionerror" in name or "max retries exceeded" in low or "failed to establish" in low:
+        return "network_unreachable"
+    if "winrmtransport" in name:
+        return "winrm_transport_error"
+    if "powershell exited" in low:
+        return "powershell_failed"
+    if "empty powershell output" in low:
+        return "powershell_empty"
+    return "collection_failed"
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--host", required=True)
@@ -602,6 +660,7 @@ def main():
     args = parser.parse_args()
     socket.setdefaulttimeout(max(5, args.timeout))
     try:
+        precheck_tcp(args.host, args.port, args.timeout)
         if args.kind == "metrics":
             out = metrics(args)
         elif args.kind == "host":
@@ -610,7 +669,12 @@ def main():
             out = processes(args)
         sys.stdout.write(json.dumps(out, ensure_ascii=False, separators=(",", ":")) + "\n")
     except Exception as exc:
-        sys.stderr.write(f"winrm {args.kind} failed: {exc}\n")
+        kind = classify_error(exc)
+        payload = json.dumps(
+            {"kind": kind, "message": str(exc)},
+            ensure_ascii=False,
+        )
+        sys.stderr.write(f"IVITALS_ERROR {payload}\n")
         sys.exit(1)
 
 

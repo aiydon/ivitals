@@ -94,9 +94,10 @@ impl WinRmCollector {
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-        let mut child = cmd
-            .spawn()
-            .map_err(|e| CollectError::Remote(format!("spawn winrm helper: {e}")))?;
+        let mut child = cmd.spawn().map_err(|e| CollectError::Classified {
+            kind: "helper_spawn_failed".into(),
+            message: format!("spawn winrm helper: {e}"),
+        })?;
         if let Some(mut stdin) = child.stdin.take() {
             stdin.write_all(WINRM_PY.as_bytes())?;
         }
@@ -106,10 +107,40 @@ impl WinRmCollector {
         let stdout = String::from_utf8_lossy(&output.stdout);
         let stderr = String::from_utf8_lossy(&output.stderr);
         if !output.status.success() {
-            return Err(CollectError::Remote(format!(
-                "winrm {kind} failed: {}",
-                stderr.trim().chars().take(400).collect::<String>()
-            )));
+            let marker = "IVITALS_ERROR ";
+            if let Some(line) = stderr.lines().find(|line| line.starts_with(marker)) {
+                if let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&line[marker.len()..])
+                {
+                    let error_kind = parsed
+                        .get("kind")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("collection_failed");
+                    let message = parsed
+                        .get("message")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("winrm helper failed");
+                    return Err(CollectError::Classified {
+                        kind: error_kind.to_string(),
+                        message: message.chars().take(400).collect(),
+                    });
+                }
+            }
+            let code = output.status.code();
+            let error_kind = if matches!(code, Some(124) | Some(137)) {
+                "timeout"
+            } else {
+                "collection_failed"
+            };
+            let message = stderr.trim();
+            let message = if message.is_empty() {
+                format!("winrm {kind} exited with status {code:?}")
+            } else {
+                message.chars().take(400).collect::<String>()
+            };
+            return Err(CollectError::Classified {
+                kind: error_kind.to_string(),
+                message,
+            });
         }
         if stdout.trim().is_empty() {
             return Err(CollectError::Parse(format!("winrm {kind}: empty stdout")));

@@ -20,11 +20,31 @@ use std::time::{Duration, Instant};
 use tokio::task::JoinSet;
 use tokio::time::{interval, MissedTickBehavior};
 
-use crate::collector::Collector;
+use crate::collector::{now_ms, CollectError, Collector};
 use crate::config::{Config, Mode};
-use crate::model::Record;
+use crate::model::{CollectorError, Record};
 
 const WARN_WINDOW: Duration = Duration::from_secs(60);
+
+/// Persist a rate-limited structured diagnostic record for the dashboard.
+fn record_error(
+    tx: &mpsc::Sender<Record>,
+    rate: &mut RateLimiter,
+    alias: &str,
+    source: &'static str,
+    error: &CollectError,
+) {
+    if rate.should_warn(&format!("diag:{source}:{alias}"), WARN_WINDOW) {
+        let _ = tx.send(Record::Error(CollectorError {
+            schema_version: crate::SCHEMA_VERSION,
+            ts_ms: now_ms(),
+            server: alias.to_string(),
+            source,
+            kind: error.kind().to_string(),
+            message: error.message(),
+        }));
+    }
+}
 // Re-probe host identity (OS/CPU/RAM/GPU models) every 10 minutes so a
 // reinstalled OS or a GPU added/removed after repair shows up promptly.
 const HOST_REFRESH_SECS: u64 = 600;
@@ -209,6 +229,7 @@ async fn run_server(
                 }
             }
             Err(error) => {
+                record_error(&tx, &mut rate, &alias, "metrics", &error);
                 if rate.should_warn(&format!("err:metrics:{alias}"), WARN_WINDOW) {
                     log::warn!("collect metrics for {alias} failed: {error}");
                 }
@@ -248,6 +269,7 @@ async fn run_server(
                 }
             }
             Err(error) => {
+                record_error(&tx, &mut rate, &alias, "processes", &error);
                 if rate.should_warn(&format!("err:processes:{alias}"), WARN_WINDOW) {
                     log::warn!("collect processes for {alias} failed: {error}");
                 }

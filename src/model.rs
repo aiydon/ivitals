@@ -391,6 +391,19 @@ pub struct HostInfo {
     pub gpu_models: Option<Vec<String>>,
 }
 
+/// Structured collector failure written to `{alias}-errors.jsonl` so the
+/// dashboard can show reusable diagnostic categories without host-specific
+/// hardcoding.
+#[derive(Debug, Clone, Serialize)]
+pub struct CollectorError {
+    pub schema_version: u32,
+    pub ts_ms: i64,
+    pub server: String,
+    pub source: &'static str,
+    pub kind: String,
+    pub message: String,
+}
+
 /// Routing envelope for the storage channel: one collected record headed to
 /// either a `*-metrics.jsonl` or a `*-processes.jsonl` file.
 ///
@@ -402,6 +415,7 @@ pub enum Record {
     Metrics(Box<MetricSample>),
     Processes(ProcessSnapshot),
     HostInfo(HostInfo),
+    Error(CollectorError),
 }
 
 impl Record {
@@ -411,6 +425,7 @@ impl Record {
             Record::Metrics(_) => "metrics",
             Record::Processes(_) => "processes",
             Record::HostInfo(_) => "host",
+            Record::Error(_) => "errors",
         }
     }
 
@@ -419,6 +434,7 @@ impl Record {
             Record::Metrics(s) => &s.server,
             Record::Processes(p) => &p.server,
             Record::HostInfo(h) => &h.server,
+            Record::Error(e) => &e.server,
         }
     }
 
@@ -427,6 +443,7 @@ impl Record {
             Record::Metrics(s) => s.ts_ms,
             Record::Processes(p) => p.ts_ms,
             Record::HostInfo(h) => h.ts_ms,
+            Record::Error(e) => e.ts_ms,
         }
     }
 }

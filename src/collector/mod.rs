@@ -16,6 +16,31 @@ pub enum CollectError {
     Io(std::io::Error),
     Parse(String),
     Remote(String),
+    /// Structured collector failure with a stable diagnostic kind
+    /// (e.g. auth_failed, connect_timeout, port_closed, powershell_failed).
+    Classified {
+        kind: String,
+        message: String,
+    },
+}
+
+impl CollectError {
+    pub fn kind(&self) -> &str {
+        match self {
+            CollectError::Io(_) => "io",
+            CollectError::Parse(_) => "parse",
+            CollectError::Remote(_) => "remote",
+            CollectError::Classified { kind, .. } => kind,
+        }
+    }
+
+    /// Message without the duplicate `kind:` prefix for structured storage.
+    pub fn message(&self) -> String {
+        match self {
+            CollectError::Classified { message, .. } => message.clone(),
+            other => other.to_string(),
+        }
+    }
 }
 
 impl std::fmt::Display for CollectError {
@@ -24,6 +49,7 @@ impl std::fmt::Display for CollectError {
             CollectError::Io(e) => write!(f, "io error: {e}"),
             CollectError::Parse(msg) => write!(f, "parse error: {msg}"),
             CollectError::Remote(msg) => write!(f, "remote error: {msg}"),
+            CollectError::Classified { kind, message } => write!(f, "{kind}: {message}"),
         }
     }
 }
