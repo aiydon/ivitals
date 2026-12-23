@@ -516,7 +516,7 @@ async function buildOverview(): Promise<OverviewResponse> {
         diskWriteBytesPerSec: null,
         diskUtilPercent: null,
         hostMeta: host,
-        error: isInventory ? undefined : "没有找到可解析的 metrics 记录",
+        error: undefined,
         lastError: lastError && lastError.tsMs > 0 ? lastError : null,
       } as OverviewServer);
       continue;

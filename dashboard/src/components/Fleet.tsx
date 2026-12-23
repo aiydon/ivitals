@@ -31,7 +31,7 @@ const STATUS_LABEL: Record<OverviewServer["status"], string> = {
   online: "在线",
   error: "离线",
   stale: "数据过期",
-  "no-data": "无数据",
+  "no-data": "待采集",
   inventory: "未接入",
 };
 

@@ -15,7 +15,7 @@ const STATUS_LABEL: Record<OverviewServer["status"], string> = {
   online: "在线",
   error: "离线",
   stale: "数据过期",
-  "no-data": "无数据",
+  "no-data": "待采集",
   inventory: "未接入",
 };
 
@@ -243,9 +243,12 @@ export function OverviewPanel({
   }
 
   const hasMetrics = server.lastSeenMs !== null;
-  const offlineMessage = server.lastError
-    ? `${collectorErrorSummary(server.lastError.kind)} · 采集器会自动重试`
-    : server.error ?? "尚未收到采集数据";
+  const offlineMessage =
+    server.status === "error" && server.lastError
+      ? `${collectorErrorSummary(server.lastError.kind)} · 采集器会自动重试`
+      : server.status === "no-data"
+        ? "尚未收到采集记录 · 等待采集器首次上报"
+        : server.error ?? "尚未收到采集数据";
   if (!hasMetrics) {
     return (
       <section className="panel">
