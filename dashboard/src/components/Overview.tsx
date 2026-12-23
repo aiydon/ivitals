@@ -71,16 +71,16 @@ function padArtHeight(lines: string[], height = ASCII_HEIGHT): string[] {
 function AsciiLogo({ os }: { os: string }) {
   const text = (os || "").toLowerCase();
   const kind = text.includes("windows")
-    ? text.includes("2025")
-      ? "windows_2025"
-      : text.includes("2022") || text.includes("windows 11")
-        ? "windows_11"
-        : text.includes("2019") ||
-            text.includes("2016") ||
-            text.includes("windows 10") ||
-            text.includes("windows 8")
-          ? "windows_8"
-          : "windows"
+    ? text.includes("2025") ||
+      text.includes("2022") ||
+      text.includes("windows 11")
+      ? "windows_11"
+      : text.includes("2019") ||
+          text.includes("2016") ||
+          text.includes("windows 10") ||
+          text.includes("windows 8")
+        ? "windows_8"
+        : "windows"
     : text.includes("ubuntu")
       ? "ubuntu"
       : text.includes("debian")
