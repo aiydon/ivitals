@@ -22,8 +22,6 @@ data_dir = "data"
 log_level = "info"
 # Python with pywinrm for Windows WinRM collection (make winrm-install)
 winrm_python = ".winrm-venv/bin/python"
-# Password required only for host-detail pages (overview remains public).
-dashboard_password = "SUSTechMath123"
 
 [extras]
 cpu_detail = true

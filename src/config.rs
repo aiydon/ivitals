@@ -183,9 +183,6 @@ pub struct Global {
     /// Python interpreter that has pywinrm installed (WinRM collector).
     #[serde(default)]
     pub winrm_python: Option<String>,
-    /// Dashboard detail-view password (ignored by the collector).
-    #[serde(default)]
-    pub dashboard_password: Option<String>,
 }
 
 impl Default for Global {
@@ -197,7 +194,6 @@ impl Default for Global {
             data_dir: "data".into(),
             log_level: "info".into(),
             winrm_python: None,
-            dashboard_password: None,
         }
     }
 }

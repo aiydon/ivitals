@@ -343,13 +343,12 @@ make clean     # removes dashboard/dist only — never data/
 The server binds to `0.0.0.0` so the internal network can reach it; the startup
 log prints every LAN URL. Override with `HOST=127.0.0.1` or `PORT=...`.
 
-**Security:** the dashboard overview is public, while host detail pages require
-the password configured as `global.dashboard_password` in `config.toml`
-(host-detail APIs `/api/processes` and `/api/cores` also require the bearer token
-issued by `/api/login`). The password is stored in `config.toml`; keep that file
-private. You can additionally put the whole dashboard behind `IVITALS_AUTH_USER` /
-`IVITALS_AUTH_PASS` or an authenticated reverse proxy. `data/` still contains
-sensitive process data, so keep its filesystem permissions restricted.
+**Security / views:** `/` and `/brief` serve the public overview only (no sidebar,
+cards are not clickable); `/full` adds sidebar, host detail pages and tabs. There is
+no authentication: `/full` is not a security boundary and exposes process command
+lines and filesystem paths, so share `/` with students and keep `/full` for trusted
+operators or put it behind a reverse proxy if needed. `data/` still contains
+sensitive process data; keep its filesystem permissions restricted.
 
 See `dashboard/README.md` for the API, environment overrides
 (`IVITALS_CONFIG`, `IVITALS_DATA_DIR`, `PORT`, `HOST`) and scan limits.

@@ -58,5 +58,5 @@ Windows 不提供 Linux 的 `cwd`、`iowait` 等字段，缺失字段按 schema 
 
 ## 安全
 
-看板只读、只接受 GET/HEAD；可用 `IVITALS_AUTH_USER` / `IVITALS_AUTH_PASS` 开启 HTTP Basic 鉴权。
+看板只读、只接受 GET/HEAD；`/` 和 `/brief` 是公开总览，`/full` 提供完整主机详情（无鉴权，不是安全边界）。
 看板不连接被监控主机，也不包含任何控制/执行接口。

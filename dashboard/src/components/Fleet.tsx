@@ -362,6 +362,7 @@ export function FleetPanel({
   reloadToken,
   onRetry,
   onSelect,
+  interactive = true,
 }: {
   overview: OverviewResponse | null;
   meta: MetaResponse;
@@ -369,6 +370,7 @@ export function FleetPanel({
   reloadToken: number;
   onRetry: () => void;
   onSelect: (alias: string) => void;
+  interactive?: boolean;
 }) {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -609,9 +611,6 @@ export function FleetPanel({
             </button>
           ))}
         </div>
-        <span className="muted small mono">
-          {visible.length}/{allRows?.length ?? 0} 台
-        </span>
         <div className="view-toggle" role="group" aria-label="显示方式">
           <button
             type="button"
@@ -675,7 +674,7 @@ export function FleetPanel({
             note={
               totals.gpusInventory > 0
                 ? `在线 ${totals.gpusOnline} · 清单 ${totals.gpusInventory}`
-                : `在线 ${totals.gpusOnline}`
+                : "张 GPU"
             }
             title={
               allRows
@@ -712,10 +711,12 @@ ${row.flops.basis}`,
           {visible.map((row) => (
             <button
               type="button"
-              className={`server-card ${row.status} ${row.inventory ? "inventory" : ""}`}
+              className={`server-card ${row.status} ${row.inventory ? "inventory" : ""} ${interactive ? "" : "static"}`}
               key={row.alias}
-              onClick={() => onSelect(row.alias)}
-              aria-label={`查看 ${row.alias}`}
+              onClick={interactive ? () => onSelect(row.alias) : undefined}
+              aria-disabled={!interactive}
+              tabIndex={interactive ? undefined : -1}
+              aria-label={interactive ? `查看 ${row.alias}` : row.alias}
             >
               <span className="card-head">
                 <span className="card-title">
@@ -810,10 +811,12 @@ ${row.flops.basis}`,
           {visible.map((row) => (
             <button
               type="button"
-              className="fleet-row fleet-row-button"
+              className={`fleet-row fleet-row-button ${interactive ? "" : "static"}`}
               key={row.alias}
-              onClick={() => onSelect(row.alias)}
-              aria-label={`查看 ${row.alias} 历史`}
+              onClick={interactive ? () => onSelect(row.alias) : undefined}
+              aria-disabled={!interactive}
+              tabIndex={interactive ? undefined : -1}
+              aria-label={interactive ? `查看 ${row.alias} 历史` : row.alias}
             >
               <span
                 className="fleet-host"

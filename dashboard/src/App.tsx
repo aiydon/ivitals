@@ -11,14 +11,14 @@ import {
   Timer,
 } from "lucide-react";
 
-import { api, login, setAuthToken } from "./api";
+import { api } from "./api";
 import { CorePanel } from "./components/CorePanel";
 import { FleetPanel } from "./components/Fleet";
 import { OverviewPanel } from "./components/Overview";
 import { ProcessPanel } from "./components/ProcessPanel";
 import { SeriesPanel } from "./components/SeriesPanel";
 import { formatDateTime } from "./format";
-import { estimateServerFlops, formatTflops } from "./shared/flops";
+import { estimateServerFlops } from "./shared/flops";
 import { orderHosts } from "./shared/ordering";
 import type { MetaResponse, OverviewResponse } from "./shared/types";
 import { useTheme } from "./theme";
@@ -43,7 +43,14 @@ function isHostTab(value: string | undefined): value is HostTab {
   return value !== undefined && (HOST_TABS as readonly string[]).includes(value);
 }
 
-function parseRoute(): Route {
+type DashboardMode = "brief" | "full";
+
+function currentMode(): DashboardMode {
+  return /\/full\/?$/.test(window.location.pathname) ? "full" : "brief";
+}
+
+function parseRoute(mode: DashboardMode): Route {
+  if (mode === "brief") return { view: "fleet", alias: "", tab: "overview" };
   const hash = decodeURIComponent(window.location.hash.replace("#", ""));
   if (!hash || hash === "fleet") return { view: "fleet", alias: "", tab: "overview" };
   const [alias, tab] = hash.split("/");
@@ -56,59 +63,6 @@ function errorText(error: unknown): string {
 
 function StatusDot({ status }: { status: string }) {
   return <span className={`status-dot ${status}`} aria-hidden="true" />;
-}
-
-function readStoredToken(): string {
-  let token = "";
-  try {
-    token = sessionStorage.getItem("ivitals-detail-token") ?? "";
-  } catch {
-    // Ignore storage failures.
-  }
-  setAuthToken(token);
-  return token;
-}
-
-function DetailLogin({ alias, onLogin }: { alias: string; onLogin: (token: string) => void }) {
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setBusy(true);
-    try {
-      const token = await login(password);
-      setError(null);
-      onLogin(token);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <section className="panel detail-login">
-      <h2>查看 {alias} 详情</h2>
-      <p className="section-sub">总览公开可见；主机详情需要密码。</p>
-      <form className="login-form" onSubmit={submit}>
-        <input
-          className="fleet-search login-input"
-          type="password"
-          value={password}
-          placeholder="请输入详情访问密码"
-          aria-label="详情访问密码"
-          autoFocus
-          onChange={(event) => setPassword(event.target.value)}
-        />
-        <button type="submit" disabled={busy || password.length === 0}>
-          {busy ? "验证中…" : "登录"}
-        </button>
-      </form>
-      {error && <div className="notice error">{error}</div>}
-    </section>
-  );
 }
 
 interface HostRow {
@@ -132,16 +86,17 @@ function hostRemark(host: HostRow): string {
 }
 
 export function App() {
+  const mode = currentMode();
   const [meta, setMeta] = useState<MetaResponse | null>(null);
   const [metaError, setMetaError] = useState<string | null>(null);
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
   const [overviewError, setOverviewError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [nonce, setNonce] = useState(0);
-  const [detailToken, setDetailToken] = useState(readStoredToken);
-  const [route, setRoute] = useState<Route>(parseRoute);
+  const [route, setRoute] = useState<Route>(() => parseRoute(mode));
   const [selected, setSelected] = useState(() => {
-    const initial = parseRoute();
+    if (mode === "brief") return "";
+    const initial = parseRoute(mode);
     if (initial.alias) return initial.alias;
     try {
       return localStorage.getItem("ivitals-host") ?? "";
@@ -150,40 +105,6 @@ export function App() {
     }
   });
   const { theme, toggle } = useTheme();
-
-  useEffect(() => {
-    const onAuthRequired = () => {
-      setDetailToken("");
-      setAuthToken("");
-      try {
-        sessionStorage.removeItem("ivitals-detail-token");
-      } catch {
-        // Ignore storage failures.
-      }
-    };
-    window.addEventListener("ivitals-auth-required", onAuthRequired);
-    return () => window.removeEventListener("ivitals-auth-required", onAuthRequired);
-  }, []);
-
-  const handleLogin = (token: string) => {
-    setDetailToken(token);
-    setAuthToken(token);
-    try {
-      sessionStorage.setItem("ivitals-detail-token", token);
-    } catch {
-      // Ignore storage failures.
-    }
-  };
-
-  const logoutDetail = () => {
-    setDetailToken("");
-    setAuthToken("");
-    try {
-      sessionStorage.removeItem("ivitals-detail-token");
-    } catch {
-      // Ignore storage failures.
-    }
-  };
 
   const refresh = useCallback(async () => {
     setBusy(true);
@@ -244,20 +165,27 @@ export function App() {
   }, [selected]);
 
   useEffect(() => {
+    if (mode === "brief") {
+      if (window.location.hash) {
+        window.history.replaceState(null, "", window.location.pathname);
+      }
+      return;
+    }
     const hash =
       route.view === "fleet" ? "#fleet" : `#${route.alias}/${route.tab}`;
     window.history.replaceState(null, "", hash);
     window.scrollTo({ top: 0, behavior: "smooth" });
-  }, [route]);
+  }, [route, mode]);
 
   useEffect(() => {
-    const onHashChange = () => setRoute(parseRoute());
+    const onHashChange = () => setRoute(parseRoute(mode));
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
-  }, []);
+  }, [mode]);
 
   const openFleet = () => setRoute({ view: "fleet", alias: selected, tab: "overview" });
   const openHost = (alias: string, tab: HostTab = "overview") => {
+    if (mode === "brief") return;
     setSelected(alias);
     setRoute({ view: "host", alias, tab });
   };
@@ -303,12 +231,13 @@ export function App() {
   const selectedServer = overview?.servers.find((server) => server.alias === selected) ?? null;
   const generated = overview?.generatedAt ?? meta.generatedAt;
   const isFleet = route.view === "fleet";
-  const selectedFlops = selectedServer ? estimateServerFlops(selectedServer) : null;
+  const isBrief = mode === "brief";
 
   const title = isFleet ? "服务器总览" : (selectedServer?.alias ?? "主机");
 
   return (
-    <div className="shell">
+    <div className={`shell ${isBrief ? "brief" : ""}`}>
+      {!isBrief && (
       <aside className="sidebar">
         <a
           className="brand"
@@ -377,6 +306,7 @@ export function App() {
           </div>
         </div>
       </aside>
+      )}
 
       <main className="main">
         <header className="page-header">
@@ -385,30 +315,15 @@ export function App() {
               <button type="button" className="breadcrumb" onClick={openFleet}>
                 <LayoutDashboard size={13} strokeWidth={1.6} aria-hidden="true" />
                 总览
-                <span className="breadcrumb-sep" aria-hidden="true">/</span>
-                <span className="breadcrumb-current">{selectedServer?.alias ?? "主机"}</span>
               </button>
             )}
             <h1>{title}</h1>
           </div>
           <div className="header-actions">
-            {!isFleet && selectedServer && (
-              <span
-                className="compute-pill"
-                title={selectedFlops?.basis ?? "理论 FP32 峰值估算"}
-              >
-                算力 ≈ {formatTflops(selectedFlops?.totalTflops ?? null)}
-              </span>
-            )}
             <div className="mono updated" title="仅手动刷新，不会自动重扫">
               <span>{formatDateTime(generated)}</span>
               <span className="muted">手动刷新</span>
             </div>
-            {!isFleet && detailToken && (
-              <button type="button" className="ghost" onClick={logoutDetail}>
-                退出
-              </button>
-            )}
             <button
               className="ghost icon-button"
               onClick={toggle}
@@ -486,30 +401,25 @@ export function App() {
             reloadToken={nonce}
             onRetry={refresh}
             onSelect={(alias) => openHost(alias, "overview")}
+            interactive={!isBrief}
           />
         )}
 
-        {!isFleet && meta.detailAuthRequired && !detailToken ? (
-          <DetailLogin alias={selected} onLogin={handleLogin} />
-        ) : (
-          <>
-            {!isFleet && route.tab === "overview" && (
-              <OverviewPanel
-                server={selectedServer}
-                loading={!overview && !overviewError}
-                error={null}
-              />
-            )}
-            {!isFleet && route.tab === "telemetry" && (
-              <SeriesPanel meta={meta} server={selected} reloadToken={nonce} />
-            )}
-            {!isFleet && route.tab === "cores" && (
-              <CorePanel meta={meta} server={selected} reloadToken={nonce} />
-            )}
-            {!isFleet && route.tab === "processes" && (
-              <ProcessPanel meta={meta} server={selected} reloadToken={nonce} />
-            )}
-          </>
+        {!isFleet && route.tab === "overview" && (
+          <OverviewPanel
+            server={selectedServer}
+            loading={!overview && !overviewError}
+            error={null}
+          />
+        )}
+        {!isFleet && route.tab === "telemetry" && (
+          <SeriesPanel meta={meta} server={selected} reloadToken={nonce} />
+        )}
+        {!isFleet && route.tab === "cores" && (
+          <CorePanel meta={meta} server={selected} reloadToken={nonce} />
+        )}
+        {!isFleet && route.tab === "processes" && (
+          <ProcessPanel meta={meta} server={selected} reloadToken={nonce} />
         )}
 
       </main>

@@ -196,7 +196,7 @@ function NeofetchCard({
           {os}
         </div>
         {rows.map(([key, value]) => (
-          <div className="neofetch-row" key={key}>
+          <div className={`neofetch-row ${key === "算力" ? "wide" : ""}`} key={key}>
             <dt>{key}</dt>
             <dd title={value}>{value}</dd>
           </div>

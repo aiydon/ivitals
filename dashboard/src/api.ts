@@ -6,27 +6,13 @@ import type {
   SeriesResponse,
 } from "./shared/types";
 
-let authToken = "";
-
-export function setAuthToken(token: string) {
-  authToken = token;
-}
-
 export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const headers: Record<string, string> = { accept: "application/json" };
-  if (authToken) headers.authorization = `Bearer ${authToken}`;
   const res = await fetch(path, {
     signal,
-    headers,
+    headers: { accept: "application/json" },
   });
   const payload = (await res.json().catch(() => null)) as { error?: string } | null;
   if (!res.ok) {
-    if (
-      res.status === 401 &&
-      /^\/api\/(cores|processes|series)/.test(path)
-    ) {
-      window.dispatchEvent(new Event("ivitals-auth-required"));
-    }
     throw new Error(payload?.error ?? `请求失败 (HTTP ${res.status})`);
   }
   return payload as T;
@@ -41,21 +27,7 @@ function withTz(params: Record<string, string>): Record<string, string> {
   return { ...params, tzOffset: String(tzOffsetMinutes()) };
 }
 
-export async function login(password: string): Promise<string> {
-  const res = await fetch("/api/login", {
-    method: "POST",
-    headers: { "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({ password }),
-  });
-  const payload = (await res.json().catch(() => null)) as
-    | { token?: string; error?: string }
-    | null;
-  if (!res.ok) throw new Error(payload?.error ?? `登录失败 (HTTP ${res.status})`);
-  return payload?.token ?? "";
-}
-
 export const api = {
-  login,
   meta: (signal?: AbortSignal) =>
     apiGet<MetaResponse>(`/api/meta?tzOffset=${tzOffsetMinutes()}`, signal),
   overview: (signal?: AbortSignal) => apiGet<OverviewResponse>("/api/overview", signal),

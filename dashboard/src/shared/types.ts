@@ -29,10 +29,8 @@ export interface ServerInfo extends ServerMetaFields {
 
 export interface MetaResponse {
   generatedAt: number;
-  dataDir: string;
   intervalSecs: number;
   processIntervalSecs: number;
-  detailAuthRequired: boolean;
   dates: string[];
   servers: ServerInfo[];
   warnings: string[];

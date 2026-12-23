@@ -53,7 +53,6 @@ export interface ConfigInfo {
   intervalSecs: number;
   processIntervalSecs: number;
   topN: number;
-  dashboardPassword: string | null;
   warnings: string[];
   error?: string;
 }
@@ -78,7 +77,6 @@ export async function loadConfig(): Promise<ConfigInfo> {
     intervalSecs: 5,
     processIntervalSecs: 60,
     topN: 20,
-    dashboardPassword: null,
     warnings: [],
   };
   let text: string;
@@ -158,10 +156,6 @@ export async function loadConfig(): Promise<ConfigInfo> {
     intervalSecs: positiveInt(global.interval_secs, 5),
     processIntervalSecs: positiveInt(global.process_interval_secs, 60),
     topN: positiveInt(global.top_n_processes, 20),
-    dashboardPassword:
-      typeof global.dashboard_password === "string" && global.dashboard_password
-        ? global.dashboard_password
-        : null,
     warnings,
     error: servers.length === 0 ? "配置中没有可用的服务器条目" : undefined,
   };

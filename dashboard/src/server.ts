@@ -5,7 +5,6 @@
  * never writes anywhere except the dashboard's own build output (done by
  * `bun build`, not at runtime).
  */
-import { randomUUID, timingSafeEqual } from "node:crypto";
 import { networkInterfaces } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { Worker } from "node:worker_threads";
@@ -58,7 +57,6 @@ const DAY_MS = 86_400_000;
 const MAX_SCAN_BYTES = 16 * (1 << 30); // 16 GiB per scan request
 const MAX_SCAN_LINES = 5_000_000;
 const SCAN_TIMEOUT_MS = 180_000;
-const detailTokens = new Set<string>();
 
 class HttpError extends Error {
   constructor(
@@ -175,10 +173,8 @@ async function buildMeta(url: URL): Promise<MetaResponse> {
 
   return {
     generatedAt: Date.now(),
-    dataDir: "data/",
     intervalSecs: cfg.intervalSecs,
     processIntervalSecs: cfg.processIntervalSecs,
-    detailAuthRequired: Boolean(cfg.dashboardPassword),
     dates,
     servers,
     warnings: dedupe(warnings),
@@ -982,7 +978,10 @@ async function serveDist(pathname: string): Promise<Response> {
   } catch {
     return text("Bad request", 400);
   }
-  const rel = decoded === "/" ? "/index.html" : decoded;
+  const rel =
+    decoded === "/" || decoded === "/brief" || decoded === "/full"
+      ? "/index.html"
+      : decoded;
   const target = resolve(DIST, `.${rel}`);
   if (target !== DIST && !target.startsWith(DIST + sep)) return text("Not found", 404);
   const file = Bun.file(target);
@@ -997,30 +996,14 @@ async function serveDist(pathname: string): Promise<Response> {
 }
 
 // Read-only guard: the dashboard never writes data and never talks to the
-// monitored hosts. Only GET/HEAD are accepted; optional HTTP Basic auth is
-// enabled when IVITALS_AUTH_USER and IVITALS_AUTH_PASS are both set.
+// monitored hosts. Only GET/HEAD are accepted. / and /brief are the public
+// overview; /full exposes host details and is not a security boundary.
 function checkAccess(req: Request): Response | null {
-  const url = new URL(req.url);
-  const isLogin = req.method === "POST" && url.pathname === "/api/login";
-  if (!isLogin && req.method !== "GET" && req.method !== "HEAD") {
+  if (req.method !== "GET" && req.method !== "HEAD") {
     return new Response("read-only dashboard: only GET/HEAD are allowed", {
       status: 405,
       headers: { allow: "GET, HEAD", "content-type": "text/plain; charset=utf-8" },
     });
-  }
-  const user = process.env.IVITALS_AUTH_USER ?? "";
-  const pass = process.env.IVITALS_AUTH_PASS ?? "";
-  if (user || pass) {
-    const expected = `Basic ${btoa(`${user}:${pass}`)}`;
-    if (req.headers.get("authorization") !== expected) {
-      return new Response("Authentication required", {
-        status: 401,
-        headers: {
-          "www-authenticate": 'Basic realm="ivitals", charset="UTF-8"',
-          "content-type": "text/plain; charset=utf-8",
-        },
-      });
-    }
   }
   return null;
 }
@@ -1031,64 +1014,30 @@ function guarded(
   return (req) => checkAccess(req) ?? handler(req);
 }
 
-function sameSecret(actual: string, expected: string): boolean {
-  const a = Buffer.from(actual);
-  const b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
-async function login(req: Request): Promise<Response> {
-  if (req.method !== "POST") return json({ error: "仅支持 POST" }, 405);
-  const cfg = await loadConfig();
-  if (!cfg.dashboardPassword) return json({ token: "" });
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return json({ error: "请求格式错误" }, 400);
-  }
-  const password = asRecord(body).password;
-  if (typeof password !== "string" || !sameSecret(password, cfg.dashboardPassword)) {
-    return json({ error: "密码错误" }, 401);
-  }
-  const token = randomUUID();
-  detailTokens.add(token);
-  return json({ token });
-}
-
-function detailGuarded(
-  handler: (req: Request) => Promise<Response> | Response,
-): (req: Request) => Promise<Response> | Response {
-  return async (req) => {
-    const denied = checkAccess(req);
-    if (denied) return denied;
-    const cfg = await loadConfig();
-    if (cfg.dashboardPassword) {
-      const header = req.headers.get("authorization") ?? "";
-      const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
-      if (!token || !detailTokens.has(token)) {
-        return json({ error: "需要密码登录" }, 401);
-      }
-    }
-    return handler(req);
-  };
-}
-
 const apiRoutes = {
   "/api/meta": guarded((req: Request) => guard(() => buildMeta(new URL(req.url)))),
   "/api/overview": guarded(() => guard(buildOverview)),
-  "/api/login": guarded((req: Request) => login(req)),
   "/api/series": guarded((req: Request) => guard(() => buildSeries(new URL(req.url)))),
-  "/api/cores": detailGuarded((req: Request) => guard(() => buildCores(new URL(req.url)))),
-  "/api/processes": detailGuarded((req: Request) => guard(() => buildProcesses(new URL(req.url)))),
+  "/api/cores": guarded((req: Request) => guard(() => buildCores(new URL(req.url)))),
+  "/api/processes": guarded((req: Request) => guard(() => buildProcesses(new URL(req.url)))),
 };
 
 const server = Bun.serve({
   port: PORT,
   hostname: HOST,
   routes: PROD
-    ? { ...apiRoutes, "/": guarded(() => serveDist("/")) }
-    : { ...apiRoutes, "/": index },
+    ? {
+        ...apiRoutes,
+        "/": guarded(() => serveDist("/")),
+        "/brief": guarded(() => serveDist("/brief")),
+        "/full": guarded(() => serveDist("/full")),
+      }
+    : {
+        ...apiRoutes,
+        "/": index,
+        "/brief": index,
+        "/full": index,
+      },
   async fetch(req) {
     const denied = checkAccess(req);
     if (denied) return denied;
@@ -1111,11 +1060,7 @@ if (server.hostname === "0.0.0.0" || server.hostname === "::") {
       }
     }
   }
-  console.log(
-    process.env.IVITALS_AUTH_USER || process.env.IVITALS_AUTH_PASS
-      ? "  auth:    HTTP Basic auth enabled (read-only)"
-      : "  note:    no authentication; expose only on a trusted network (set IVITALS_AUTH_USER/PASS to enable Basic auth)",
-  );
+  console.log("  note:    / and /brief are the public overview; /full adds host details");
 }
 console.log(`  project: ${PROJECT_ROOT.split("/").pop()}`);
 console.log(`  config:  ${CONFIG_PATH.split("/").pop()}`);
