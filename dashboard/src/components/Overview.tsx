@@ -8,7 +8,7 @@ import {
 } from "../format";
 import { ASCII_LOGOS } from "../shared/asciiLogos";
 import { collectorErrorSummary } from "../shared/collectorError";
-import { estimateServerFlops } from "../shared/flops";
+import { estimateServerFlops, formatTflops } from "../shared/flops";
 import type { OverviewServer } from "../shared/types";
 
 const STATUS_LABEL: Record<OverviewServer["status"], string> = {
@@ -160,11 +160,22 @@ function NeofetchCard({
           .filter(Boolean)
           .join(" / ")
       : "—";
+  const flops = estimateServerFlops(server);
+  const flopsText =
+    flops.totalTflops === null
+      ? "—"
+      : [
+          flops.cpuTflops !== null ? `CPU ${formatTflops(flops.cpuTflops)}` : null,
+          flops.gpuTflops !== null ? `GPU ${formatTflops(flops.gpuTflops)}` : null,
+        ]
+          .filter(Boolean)
+          .join(" + ") + ` = ${formatTflops(flops.totalTflops)}`;
   const rows: Array<[string, string]> = [
     ["CPU", cpuModel],
     ["Cores", cores],
     ["Memory", memory],
     ["GPU", gpuText],
+    ["算力", flopsText],
     ["Location", [server.location, server.rack, server.category].filter(Boolean).join(" · ") || "—"],
   ];
   if (host?.arch) rows.push(["Arch", host.arch]);

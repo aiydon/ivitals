@@ -376,9 +376,7 @@ export function FleetPanel({
   const [scanning, setScanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<
-    "all" | "online" | "issues" | "inventory"
-  >("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "online" | "issues">("all");
   const [viewMode, setViewMode] = useState<"cards" | "list">(() => {
     try {
       return localStorage.getItem("ivitals-fleet-view") === "list" ? "list" : "cards";
@@ -510,6 +508,14 @@ export function FleetPanel({
       (sum, row) => (row.flops.totalTflops === null ? sum : sum + row.flops.totalTflops),
       0,
     );
+    const cpuFlops = allRows.reduce(
+      (sum, row) => (row.flops.cpuTflops === null ? sum : sum + row.flops.cpuTflops),
+      0,
+    );
+    const gpuFlops = allRows.reduce(
+      (sum, row) => (row.flops.gpuTflops === null ? sum : sum + row.flops.gpuTflops),
+      0,
+    );
     const flopsKnown = allRows.filter((row) => row.flops.totalTflops !== null).length;
     const days =
       from && to
@@ -529,18 +535,18 @@ export function FleetPanel({
       largestGap,
       days,
       flops,
+      cpuFlops,
+      gpuFlops,
       flopsKnown,
       onlineCount: allRows.filter((row) => row.status === "online").length,
       errorCount: allRows.filter((row) => row.status === "error").length,
       monitoredCount: monitoredRows.length,
-      inventoryCount: allRows.length - monitoredRows.length,
     };
   }, [allRows, from, to]);
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return (allRows ?? []).filter((row) => {
-      if (statusFilter === "inventory" && !row.inventory) return false;
       if (statusFilter === "online" && row.status !== "online") return false;
       if (statusFilter === "issues" && (row.status === "online" || row.inventory)) return false;
       if (!needle) return true;
@@ -590,7 +596,6 @@ export function FleetPanel({
               ["all", "全部"],
               ["online", "在线"],
               ["issues", "离线"],
-              ["inventory", "未接入"],
             ] as const
           ).map(([key, label]) => (
             <button
@@ -678,7 +683,7 @@ export function FleetPanel({
           <Kpi
             label="算力估算"
             value={totals.flops > 0 ? formatTflops(totals.flops) : "—"}
-            note={`FP32 峰值 · ${totals.flopsKnown} 台`}
+            note={`CPU ${formatTflops(totals.cpuFlops)} · GPU ${formatTflops(totals.gpuFlops)}`}
             title={
               allRows
                 ?.filter((row) => row.flops.totalTflops !== null)

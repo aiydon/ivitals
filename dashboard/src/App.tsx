@@ -216,9 +216,7 @@ export function App() {
   const selectedServer = overview?.servers.find((server) => server.alias === selected) ?? null;
   const generated = overview?.generatedAt ?? meta.generatedAt;
   const isFleet = route.view === "fleet";
-  const selectedFlops = selectedServer
-    ? estimateServerFlops(selectedServer).totalTflops
-    : null;
+  const selectedFlops = selectedServer ? estimateServerFlops(selectedServer) : null;
 
   const title = isFleet ? "服务器总览" : (selectedServer?.alias ?? "主机");
 
@@ -312,8 +310,11 @@ export function App() {
           </div>
           <div className="header-actions">
             {!isFleet && selectedServer && (
-              <span className="compute-pill" title="理论 FP32 峰值估算">
-                算力 ≈ {formatTflops(selectedFlops)}
+              <span
+                className="compute-pill"
+                title={selectedFlops?.basis ?? "理论 FP32 峰值估算"}
+              >
+                算力 ≈ {formatTflops(selectedFlops?.totalTflops ?? null)}
               </span>
             )}
             <div className="mono updated" title="仅手动刷新，不会自动重扫">
