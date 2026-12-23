@@ -725,8 +725,15 @@ ${row.flops.basis}`,
                     {STATUS_LABEL[row.status]}
                   </span>
                 </span>
-                <span className="card-sub" title={row.note ?? row.remark}>
-                  {row.remark}
+                <span className="card-sub-row">
+                  <span className="card-sub" title={row.note ?? row.remark}>
+                    {row.remark}
+                  </span>
+                  {!row.inventory && (
+                    <span className="card-age mono">
+                      {row.status === "error" ? "等待恢复" : relativeTime(row.lastPointMs)}
+                    </span>
+                  )}
                 </span>
               </span>
 
@@ -752,24 +759,18 @@ ${row.flops.basis}`,
                   <span title={`${gpuCountForRow(row)} 张 GPU · 区间均值 ${formatPercent(row.gpuAvg)} · 显存 ${formatBytes(row.gpuUsedBytes)} / ${formatBytes(row.gpuTotalBytes)}`}>
                     <b>GPU</b> {row.gpus > 0 ? formatPercent(row.gpuAvg) : "—"}
                   </span>
-                  <span title={`最新 ${formatPercent(row.latestFs)} · 已用 ${formatBytes(row.fsUsedBytes)} / ${formatBytes(row.fsTotalBytes)} · 读 ${formatRate(row.latestRead)} 写 ${formatRate(row.latestWrite)}`}>
+                  <span title={`覆盖 ${row.coverage ?? "—"}%（自首个样本起）`}>
+                    <b>覆盖</b> {row.coverage === null ? "—" : `${row.coverage.toFixed(1)}%`}
+                  </span>
+                  <span
+                    className="card-disk"
+                    title={`最新 ${formatPercent(row.latestFs)} · 已用 ${formatBytes(row.fsUsedBytes)} / ${formatBytes(row.fsTotalBytes)} · 读 ${formatRate(row.latestRead)} 写 ${formatRate(row.latestWrite)}`}
+                  >
                     <b>磁盘</b> {formatPercent(row.latestFs)}
                     <span className="card-disk-io mono">
                       ↓{formatRateCompact(row.latestRead)} ↑{formatRateCompact(row.latestWrite)}
                     </span>
                   </span>
-                  <span title={`覆盖 ${row.coverage ?? "—"}%（自首个样本起）`}>
-                    <b>覆盖</b> {row.coverage === null ? "—" : `${row.coverage.toFixed(1)}%`}
-                  </span>
-                  {row.status === "error" ? (
-                    <span title={row.error ?? undefined}>
-                      <b>状态</b> 等待恢复
-                    </span>
-                  ) : (
-                    <span title={formatDateTime(row.lastPointMs)}>
-                      <b>最后</b> {relativeTime(row.lastPointMs)}
-                    </span>
-                  )}
                 </span>
                 {row.error && row.status !== "error" && (
                   <span className="card-hint" title={row.error}>
@@ -858,6 +859,10 @@ ${row.flops.basis}`,
                   <span className="stat-note mono">p95 {formatPercent(row.cpuP95)}</span>
                 </span>
                 <Sparkline points={row.points} />
+                <span className="stat-note mono cpu-count-note">
+                  <Cpu size={10} strokeWidth={1.8} aria-hidden="true" />
+                  CPU×{row.flops.cpuCores ?? "—"}
+                </span>
               </span>
 
               <span
@@ -896,7 +901,7 @@ ${row.flops.basis}`,
                 {row.gpus > 0 && <MiniMeter value={row.gpuAvg} tone="gpu" />}
                 {gpuCountForRow(row) > 0 && (
                   <span className="gpu-indicator">
-                    <Cpu size={11} strokeWidth={1.8} aria-hidden="true" />
+                    <Gpu size={11} strokeWidth={1.8} aria-hidden="true" />
                     GPU×{gpuCountForRow(row)}
                   </span>
                 )}

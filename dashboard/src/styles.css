@@ -2061,6 +2061,14 @@ tbody tr:hover {
   font-weight: 500;
 }
 
+.card-stats .card-disk {
+  grid-column: 1 / -1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .card-disk-io {
   margin-left: 3px;
   white-space: nowrap;
@@ -2286,7 +2294,7 @@ tbody tr:hover {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: var(--accent);
+  color: var(--series-gpu);
   font-size: 10px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -2294,4 +2302,33 @@ tbody tr:hover {
 
 .gpu-indicator svg {
   flex: none;
+}
+
+
+.cpu-count-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--series-cpu);
+}
+
+.login-form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  max-width: 520px;
+}
+
+.login-input {
+  flex: 1;
+  max-width: none;
+}
+
+.detail-login {
+  max-width: 680px;
+}
+
+.detail-login .notice {
+  margin-top: 14px;
 }
