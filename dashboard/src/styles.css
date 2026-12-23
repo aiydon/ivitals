@@ -2199,9 +2199,9 @@ tbody tr:hover {
 
 .neofetch {
   display: grid;
-  grid-template-columns: 250px minmax(0, 1fr);
-  gap: 18px;
-  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0;
+  align-items: stretch;
   margin-bottom: 16px;
   padding: 14px 16px;
   border: 1px solid var(--border);
@@ -2212,27 +2212,35 @@ tbody tr:hover {
 .neofetch-logo {
   display: flex;
   align-items: center;
-  justify-content: center;
-  color: var(--accent);
+  justify-content: flex-start;
+  padding: 0 18px 0 0;
+  border-right: 1px solid var(--border);
+  min-width: 0;
 }
 
 .ascii-logo {
   margin: 0;
+  width: 44ch;
   overflow: hidden;
-  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas,
+    "Liberation Mono", monospace;
   font-size: 8.5px;
   font-weight: 500;
   line-height: 1.08;
   letter-spacing: 0;
   white-space: pre;
+  text-align: left;
   user-select: none;
+  flex: none;
 }
 
 .neofetch-info {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 3px 18px;
+  align-content: center;
   min-width: 0;
+  padding-left: 18px;
   font-size: 12px;
 }
 
@@ -2275,18 +2283,20 @@ tbody tr:hover {
 @media (max-width: 760px) {
   .neofetch {
     grid-template-columns: 1fr;
-    justify-items: center;
+  }
+
+  .neofetch-logo {
+    justify-content: center;
+    padding: 0 0 10px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
   }
 
   .neofetch-info {
     grid-template-columns: 1fr;
     width: 100%;
+    padding: 10px 0 0;
   }
-}
-
-
-.lede {
-  text-wrap: balance;
 }
 
 
