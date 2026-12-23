@@ -63,6 +63,15 @@ pub struct Server {
     pub gpu_count: Option<u32>,
     #[serde(default)]
     pub power_w: Option<u32>,
+
+    /// Windows WinRM collection (mode = "winrm"). The password is read from
+    /// a local file (never stored in config/git).
+    #[serde(default)]
+    pub winrm_user: Option<String>,
+    #[serde(default)]
+    pub winrm_port: Option<u16>,
+    #[serde(default)]
+    pub winrm_password_file: Option<String>,
 }
 
 fn default_enabled() -> bool {
@@ -81,6 +90,9 @@ fn default_exec_timeout() -> u64 {
 pub enum Mode {
     Local,
     Remote,
+    /// Windows host collected over WinRM (NTLM) by the bundled helper.
+    #[serde(rename = "winrm")]
+    WinRm,
     /// Listed in the inventory/config but never collected (Windows RDP-only,
     /// waiting for credentials, or temporarily disabled hardware).
     Inventory,
@@ -91,12 +103,13 @@ impl Mode {
         match self {
             Mode::Local => "local",
             Mode::Remote => "remote",
+            Mode::WinRm => "winrm",
             Mode::Inventory => "inventory",
         }
     }
 
     pub fn is_monitored(self) -> bool {
-        matches!(self, Mode::Local | Mode::Remote)
+        matches!(self, Mode::Local | Mode::Remote | Mode::WinRm)
     }
 }
 
@@ -162,6 +175,9 @@ pub struct Global {
     pub retention_days: u64,
     pub data_dir: String,
     pub log_level: String,
+    /// Python interpreter that has pywinrm installed (WinRM collector).
+    #[serde(default)]
+    pub winrm_python: Option<String>,
 }
 
 impl Default for Global {
@@ -173,6 +189,7 @@ impl Default for Global {
             retention_days: 30,
             data_dir: "data".into(),
             log_level: "info".into(),
+            winrm_python: None,
         }
     }
 }
@@ -249,6 +266,21 @@ impl Config {
                     "alias {} must match [a-zA-Z0-9_-]+ (used in file names)",
                     s.alias
                 );
+            }
+            if s.mode == Mode::WinRm && s.enabled {
+                if s.ssh_host.as_deref().unwrap_or("").is_empty() {
+                    bail!("winrm server {} requires ssh_host (WinRM host/IP)", s.alias);
+                }
+                if s.winrm_user.as_deref().unwrap_or("").is_empty() {
+                    bail!("winrm server {} requires winrm_user", s.alias);
+                }
+                let password_file = s.winrm_password_file.as_deref().unwrap_or("");
+                if password_file.is_empty() {
+                    bail!("winrm server {} requires winrm_password_file", s.alias);
+                }
+                if s.winrm_port == Some(0) {
+                    bail!("winrm server {} has invalid winrm_port 0", s.alias);
+                }
             }
             if s.mode == Mode::Remote && s.enabled {
                 if s.ssh_host.as_deref().unwrap_or("").is_empty() {

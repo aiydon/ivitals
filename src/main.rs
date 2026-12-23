@@ -8,6 +8,7 @@ use std::sync::mpsc;
 
 use ivitals::collector::local::LocalCollector;
 use ivitals::collector::remote::RemoteCollector;
+use ivitals::collector::winrm::WinRmCollector;
 use ivitals::collector::Collector;
 use ivitals::config::{Config, Mode};
 use ivitals::model::Record;
@@ -93,6 +94,29 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
                         server.exec_timeout_secs,
                         cfg.global.top_n_processes,
                         extras_flags,
+                    )),
+                );
+            }
+            Mode::WinRm => {
+                let host = server.ssh_host.clone().unwrap_or_default();
+                let user = server.winrm_user.clone().unwrap_or_default();
+                let password_file = server.winrm_password_file.clone().unwrap_or_default();
+                let python = cfg
+                    .global
+                    .winrm_python
+                    .clone()
+                    .unwrap_or_else(|| "python3".into());
+                collectors.insert(
+                    server.alias.clone(),
+                    Box::new(WinRmCollector::new(
+                        &server.alias,
+                        &host,
+                        server.winrm_port.unwrap_or(5985),
+                        &user,
+                        &password_file,
+                        &python,
+                        server.exec_timeout_secs,
+                        cfg.global.top_n_processes,
                     )),
                 );
             }

@@ -91,7 +91,7 @@ pub struct GpuSummary {
 /// The struct is Serialize-only on purpose: the remote side deserializes
 /// into an explicit payload struct (see `collector::remote`) instead of
 /// relying on nested flattened deserialization.
-#[derive(Debug, Clone, Default, serde::Serialize)]
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct Extras {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cpu_detail: Option<CpuDetail>,
@@ -124,7 +124,7 @@ pub struct Extras {
 
 /// CPU state breakdown from `/proc/stat` deltas (local) or the embedded
 /// script (remote).
-#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CpuDetail {
     pub iowait_percent: f32,
     pub steal_percent: f32,
@@ -160,7 +160,7 @@ pub struct CpuDetail {
     pub busy_histogram: Option<Vec<u32>>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct MemoryDetail {
     /// Page cache + buffers + reclaimable slab.
     pub cache_bytes: u64,
@@ -180,7 +180,7 @@ pub struct MemoryDetail {
 /// One device row from `/proc/diskstats` deltas. Only devices with I/O in
 /// the window (or non-zero busy time) are emitted, keeping lines small on
 /// hosts with many loop devices.
-#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct DiskIo {
     pub device: String,
     pub util_percent: f32,
@@ -191,7 +191,7 @@ pub struct DiskIo {
     pub iops: u64,
 }
 
-#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct NetStat {
     /// All interfaces except loopback, from /proc/net/dev deltas.
     pub rx_bytes_per_s: u64,
@@ -205,7 +205,7 @@ pub struct NetStat {
     pub interfaces: Vec<NetInterface>,
 }
 
-#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct NetInterface {
     pub name: String,
     pub rx_bytes_per_s: u64,
@@ -218,7 +218,7 @@ pub struct NetInterface {
     pub tx_drops_per_s: f64,
 }
 
-#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Filesystem {
     pub device: String,
     pub mount: String,
@@ -234,7 +234,7 @@ pub struct Filesystem {
 /// Per-GPU efficiency fields. NVML-only fields (power) fill in without any
 /// extra deployment; DCGM fields stay `None` unless DCGM is probed and
 /// available (see docs/metrics-research.md).
-#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct GpuDetail {
     pub index: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -262,7 +262,7 @@ pub struct GpuDetail {
 /// Slurm cluster view, only present when a slurmctld endpoint is reachable.
 /// GPU fields are `Option` because the slurm GRES/gpu plugin may be absent
 /// (writing 0 would be a pseudo-value).
-#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SlurmStat {
     pub nodes_alloc: u32,
     pub nodes_idle: u32,

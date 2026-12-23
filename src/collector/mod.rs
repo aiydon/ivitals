@@ -4,6 +4,7 @@ pub mod extras;
 pub mod local;
 pub mod nvml;
 pub mod remote;
+pub mod winrm;
 
 use crate::model::{HostInfo, MetricSample, ProcessSnapshot};
 
