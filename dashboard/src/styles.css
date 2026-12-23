@@ -26,6 +26,16 @@
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --hover: rgba(255, 255, 255, 0.02);
   --shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --logo-ubuntu: #e95420;
+  --logo-ubuntu-accent: #ffb37a;
+  --logo-debian: #a81d33;
+  --logo-debian-accent: #f1a4b0;
+  --logo-fedora: #4a88c7;
+  --logo-fedora-accent: #a9d6ff;
+  --logo-windows: #00a4ef;
+  --logo-windows-accent: #9be0ff;
+  --logo-linux: #f5c542;
+  --logo-linux-accent: #ffffff;
 }
 
 :root[data-theme="light"] {
@@ -54,6 +64,16 @@
   --series-power: #a86f22;
   --hover: rgba(21, 23, 26, 0.025);
   --shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+  --logo-ubuntu: #c93e0e;
+  --logo-ubuntu-accent: #e95420;
+  --logo-debian: #8c162a;
+  --logo-debian-accent: #c2304a;
+  --logo-fedora: #2f6aa5;
+  --logo-fedora-accent: #4a88c7;
+  --logo-windows: #0078a8;
+  --logo-windows-accent: #0096d6;
+  --logo-linux: #9a6a00;
+  --logo-linux-accent: #c28b00;
 }
 
 * {
@@ -2085,37 +2105,6 @@ tbody tr:hover {
   line-height: 1.35;
 }
 
-.card-pair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-
-.card-metric {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.card-metric-label {
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.card-metric strong {
-  font-family: "IBM Plex Mono", ui-monospace, monospace;
-  font-size: 18px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.2;
-}
-
-.card-metric .sparkline {
-  height: 24px;
-  width: 100%;
-}
-
 .card-stats {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -2210,7 +2199,7 @@ tbody tr:hover {
 
 .neofetch {
   display: grid;
-  grid-template-columns: 210px minmax(0, 1fr);
+  grid-template-columns: 250px minmax(0, 1fr);
   gap: 18px;
   align-items: center;
   margin-bottom: 16px;
@@ -2227,15 +2216,12 @@ tbody tr:hover {
   color: var(--accent);
 }
 
-.neofetch-logo svg {
-  width: 112px;
-  height: 112px;
-}
-
 .ascii-logo {
   margin: 0;
+  overflow: hidden;
   font-family: "IBM Plex Mono", ui-monospace, monospace;
-  font-size: 7.5px;
+  font-size: 8.5px;
+  font-weight: 500;
   line-height: 1.08;
   letter-spacing: 0;
   white-space: pre;

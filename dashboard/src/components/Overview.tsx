@@ -7,6 +7,7 @@ import {
   formatTime,
   relativeTime,
 } from "../format";
+import { ASCII_LOGOS } from "../shared/asciiLogos";
 import { estimateFlops, formatTflops } from "../shared/flops";
 import type { OverviewServer } from "../shared/types";
 
@@ -54,6 +55,24 @@ function Stat({
   );
 }
 
+const ASCII_WIDTH = 44;
+const ASCII_HEIGHT = 20;
+
+function centerArt(lines: string[], width = ASCII_WIDTH, height = ASCII_HEIGHT): string[] {
+  const padded = lines.map((line) => {
+    const visible = line.replace(/\$\d/g, "");
+    const left = Math.max(0, Math.floor((width - visible.length) / 2));
+    return " ".repeat(left) + line + " ".repeat(Math.max(0, width - left - visible.length));
+  });
+  const top = Math.max(0, Math.floor((height - padded.length) / 2));
+  const bottom = Math.max(0, height - padded.length - top);
+  return [
+    ...Array.from({ length: top }, () => " ".repeat(width)),
+    ...padded,
+    ...Array.from({ length: bottom }, () => " ".repeat(width)),
+  ];
+}
+
 function AsciiLogo({ os }: { os: string }) {
   const text = (os || "").toLowerCase();
   const kind = text.includes("windows")
@@ -65,139 +84,31 @@ function AsciiLogo({ os }: { os: string }) {
         : text.includes("fedora")
           ? "fedora"
           : "linux";
-  const specs: Record<
-    string,
-    { color: string; accent: string; mark?: string; altLines?: number[]; lines: string[] }
-  > = {
-    ubuntu: {
-      color: "#e95420",
-      accent: "#ffb08a",
-      mark: "NMMM",
-      lines: [
-        "            .-/+oossssoo+/-.",
-        "        `:+ssssssssssssssssss+:`",
-        "      -+ssssssssssssssssssyyssss+-",
-        "    .ossssssssssssssssssdMMMNysssso.",
-        "   /ssssssssssshdmmNNmmyNMMMMhssssss/",
-        "  +ssssssssshmydMMMMMMMNddddyssssssss+",
-        " /sssssssshNMMMyhhyyyyhmNMMMNhssssssss/",
-        ".ssssssssdMMMNhsssssssssshNMMMdssssssss.",
-        "+sssshhhyNMMNyssssssssssssyNMMMysssssss+",
-        "ossyNMMMNyMMhsssssssssssssshmmmhssssssso",
-        "+sssshhhyNMMNyssssssssssssyNMMMysssssss+",
-        ".ssssssssdMMMNhsssssssssshNMMMdssssssss.",
-        " /sssssssshNMMMyhhyyyyhdNMMMNhssssssss/",
-        "  +sssssssssdmydMMMMMMMMddddyssssssss+",
-        "   /ssssssssssshdmNNNNmyNMMMMhssssss/",
-        "    .ossssssssssssssssssdMMMNysssso.",
-        "      -+sssssssssssssssssyyyssss+-",
-        "        `:+ssssssssssssssssss+:`",
-        "            .-/+oossssoo+/-.",
-      ],
-    },
-    debian: {
-      color: "#a81d33",
-      accent: "#f1a4b0",
-      mark: "$$",
-      lines: [
-        "         _,met$$$$$gg.",
-        "      ,g$$$$$$$$$$$$$$$P.",
-        "    ,g$$P        \"\"\"\"\"Y$$.\".",
-        "   ,$$P'              `$$$.",
-        "  ',$$P       ,ggs.     `$$b:",
-        "  `d$$'     ,$P\"'   .    $$$",
-        "   $$P      d$'     ,    $$P",
-        "   $$:      $$.   -    ,d$$'",
-        "   $$;      Y$b._   _,d$P'",
-        "   Y$$.    `.`\"Y$$$$P\"'",
-        "    `$$b      \"-.__",
-        "     `Y$$b",
-        "      `Y$$.",
-        "        `$$b.",
-        "          `Y$$b.",
-        "            `Y$$.",
-        "              `Y$$.",
-        "                `Y$$.",
-      ],
-    },
-    fedora: {
-      color: "#4a88c7",
-      accent: "#a9d6ff",
-      mark: "MMM",
-      lines: [
-        "          /:-------------:\\",
-        "       :-------------------::",
-        "     :-----------/shhOHbmp---:\\",
-        "   /-----------omMMMNNNMMD  ---:",
-        "  :-----------sMMMMNMNMP.    ---:",
-        " :-----------:MMMdP-------    ---\\",
-        ",-----------:MMMd--------    ---:",
-        ":-----------:MMMd-------    .---:",
-        ":----    oNMMMMMMMMMNho     .----:",
-        ":--     .+shhhMMMmhhy++   .------/",
-        ":-    -------:MMMd--------------:",
-        ":-   --------/MMMd-------------;",
-        ":-    ------/hMMMy------------:",
-        ":-- :dMMh/---------------:/",
-        ":--:hMMMMMhyo+------------.",
-        ":--------dMMMd+-------------:",
-        ":--------MMMMMd------------:",
-        ":----:MMMMMdMMd--------:",
-        ":---:MMMd  MMMd-------:",
-        ":---:MMMh  dMMMd------:",
-        ":---:MMMy  dMMMm------:",
-        ":---/MMMy  dMMMM------:",
-      ],
-    },
-    windows: {
-      color: "#00a4ef",
-      accent: "#9be0ff",
-      altLines: [0, 1, 4, 5],
-      lines: [
-        "   ██████╗   ██████╗",
-        "   ██╔══██╗  ██╔══██╗",
-        "   ██████╔╝  ██████╔╝",
-        "   ╚═════╝   ╚═════╝",
-        "",
-        "   ██████╗   ██████╗",
-        "   ██╔══██╗  ██╔══██╗",
-        "   ██████╔╝  ██████╔╝",
-        "   ╚═════╝   ╚═════╝",
-      ],
-    },
-    linux: {
-      color: "#f5c542",
-      accent: "#ffffff",
-      mark: "o_o",
-      lines: [
-        "      .--.",
-        "     |o_o |",
-        "     |:_/ |",
-        "    //   \\ \\",
-        "   (|     | )",
-        "  /'\\_   _/`\\",
-        "  \\___)=(___/",
-      ],
-    },
-  };
-  const spec = specs[kind] ?? specs.linux;
+  const spec = ASCII_LOGOS[kind] ?? ASCII_LOGOS.linux;
+  const lines = centerArt(spec.lines);
   return (
-    <pre className="ascii-logo" style={{ color: spec.color }} aria-hidden="true">
-      {spec.lines.map((line, index) => (
-        <span
-          key={index}
-          style={{
-            color: spec.altLines?.includes(index)
-              ? spec.accent
-              : spec.mark && line.includes(spec.mark)
-                ? spec.accent
-                : spec.color,
-          }}
-        >
-          {line}
-          {"\n"}
-        </span>
-      ))}
+    <pre className="ascii-logo" style={{ color: spec.lineColor }} aria-hidden="true">
+      {lines.map((line, lineIndex) => {
+        const parts = line.split(/(\$\d)/g).filter(Boolean);
+        let color = spec.lineColor;
+        return (
+          <span key={lineIndex}>
+            {parts.map((part, partIndex) => {
+              const marker = /^\$(\d)$/.exec(part);
+              if (marker) {
+                color = spec.markers[marker[1]] ?? spec.lineColor;
+                return null;
+              }
+              return (
+                <span key={partIndex} style={{ color }}>
+                  {part}
+                </span>
+              );
+            })}
+            {"\n"}
+          </span>
+        );
+      })}
     </pre>
   );
 }
