@@ -8,10 +8,9 @@ SSH 免密统一使用 `~/.ssh/id_ed25519`。本表与 `config.toml` 对应，�
 
 - `mode = "remote"`：Linux，SSH 免密。已配置：sustech（既有密钥）、mb1001-r2-106-80 / mb1001-r3-33-177（amax）、zdzx-18-24（cuishumo），以及原有外部节点 sinotruk / valadu / frp / data，本机 local。
 - `mode = "winrm"`：Windows，PowerShell over WinRM (NTLM)，由 `src/collector/scripts/winrm_collect.py` + pywinrm 采集（`make winrm-install`）。
-  - 已连通采集：mb1001-r1-26-126、mb1001-r1-123-225、mb1001-r1-123-191、mb1001-r2-52-28、mb1001-r2-99-248。
-  - 资料有账号但当前 WinRM 5985 超时（`enabled = false`，恢复后改 true）：mb1001-r1-22-228、mb1001-r2-86-105、mb1001-r2-98-23。
+  - 已连通采集：mb1001-r1-26-126、mb1001-r1-123-225、mb1001-r1-123-191、mb1001-r2-52-28、mb1001-r2-99-248、zdzx-18-26（Server 2019，已通过服务方式启用 WinRM；该机性能计数器缺失，CPU 使用进程差值回退）。
+  - 资料有账号但当前 WinRM 5985 超时（`enabled = false`，恢复后改 true）：mb1001-r1-22-228（iDRAC 停在 F1/F2，PSU2 配置错误）、mb1001-r2-86-105、mb1001-r2-98-23（管理口/主机均无响应，可能关机）。
 - `mode = "inventory"`：有账号/密码但暂不可用；保留清单、不产生采集请求：
-  - zdzx-18-26（Windows，仅 RDP 36688，WinRM 未开）
   - ljz-172-18-4-47（Windows Server 2012 R2，RDP 33899，当前网络不可达）
   - ljz-172-18-4-46、ljz-172-18-6-17（CentOS，当前网络不可达；资料有 root 账号）
 - 没有账号/密码的机器（可能是统计系或其他用途）已从 `config.toml` 移除：
@@ -38,7 +37,7 @@ SSH 免密统一使用 `~/.ssh/id_ed25519`。本表与 `config.toml` 对应，�
 | frp | 公网 | — | 中转节点 | linux | root@frp.iydon.top | 已接入 | Intel(R) Xeon(R) Platinum | 2 GiB | — | — | 0.1 TFLOPS | frp 中转 VPS；Debian 13 |
 | data | 公网 | — | 数据节点 | linux | data@data.iydon.top | 已接入 | Intel(R) Core(TM) i7-6700 CPU @ 3.40GHz | 4 GiB | — | — | 0.4 TFLOPS | 数据节点（低配，已做 SSH 会话复用）；Fedora 35 |
 | local | 本地工作站 | — | 工作站 | linux | 本机 | 已接入 | Intel(R) Core(TM) i9-14900K | 128 GiB | 1 × NVIDIA GeForce RTX 5070 Ti | — | 46.4 TFLOPS | 当前运行 ivitals 的主机（10.16.71.12） |
-| mb1001-r1-22-228 | 数学系 M-B1001 机房 | 机柜1 | GPU 服务器 | windows | 10.16.22.228 | 未接入（清单） | AMD EPYC 9754 128-Core Processor | 256 GiB | 2 × NVIDIA L20 | 1650 W | 138.0 TFLOPS | WinRM 5985 超时（可能关机/防火墙）；恢复后把 enabled 改为 true |
+| mb1001-r1-22-228 | 数学系 M-B1001 机房 | 机柜1 | GPU 服务器 | windows | 10.16.22.228 | 未接入（清单） | AMD EPYC 9754 128-Core Processor | 256 GiB | 2 × NVIDIA L20 | 1650 W | 138.0 TFLOPS | WinRM 5985 超时；iDRAC 显示停在 F1/F2（PSU2 配置错误），需现场处理 |
 | mb1001-r1-26-126 | 数学系 M-B1001 机房 | 机柜1 | GPU 服务器 | windows | 10.16.26.126 | 已接入 | AMD EPYC 9754 128-Core Processor | 256 GiB | 2 × NVIDIA L20 | 1650 W | 138.0 TFLOPS | Windows Server 2025；WinRM 5985 已接入 |
 | mb1001-r1-123-225 | 数学系 M-B1001 机房 | 机柜1 | CPU 服务器 | windows | 10.16.123.225 | 已接入 | AMD EPYC 9654 96-Core Processor | 1536 GiB | — | 1150 W | 14.8 TFLOPS | Windows；WinRM 5985 已接入 |
 | mb1001-r1-123-191 | 数学系 M-B1001 机房 | 机柜1 | CPU 服务器 | windows | 10.16.123.191 | 已接入 | AMD EPYC 9654 96-Core Processor | 1536 GiB | — | 1150 W | 14.8 TFLOPS | Windows；WinRM 5985 已接入 |
@@ -46,7 +45,7 @@ SSH 免密统一使用 `~/.ssh/id_ed25519`。本表与 `config.toml` 对应，�
 | mb1001-r2-98-23 | 数学系 M-B1001 机房 | 机柜2 | GPU 服务器 | windows | 10.16.98.23 | 未接入（清单） | AMD EPYC 9755 128-Core Processor | 512 GiB | 2 × NVIDIA RTX PRO 5000 72GB | 1950 W | 191.6 TFLOPS | WinRM 5985 超时（可能关机/防火墙）；恢复后把 enabled 改为 true |
 | mb1001-r2-52-28 | 数学系 M-B1001 机房 | 机柜2 | GPU 服务器 | windows | 10.16.52.28 | 已接入 | AMD EPYC 9755 128-Core Processor | 512 GiB | 2 × NVIDIA RTX PRO 5000 72GB Blackwell | 1950 W | 191.6 TFLOPS | Windows；WinRM 5985 已接入 |
 | mb1001-r2-99-248 | 数学系 M-B1001 机房 | 机柜2 | CPU 服务器 | windows | 10.16.99.248 | 已接入 | AMD EPYC 9755 128-Core Processor | 512 GiB | — | 1220 W | 44.2 TFLOPS | Windows；WinRM 5985 已接入 |
-| zdzx-18-26 | 检测中心 | 检测中心 | 服务器 | windows | 172.18.18.26 | 未接入（清单） | — | — | — | — | — | Windows；RDP 172.18.18.26:36688，暂不支持采集 |
+| zdzx-18-26 | 检测中心 | 检测中心 | 服务器 | windows | 172.18.18.26 | 已接入 | Intel(R) Xeon(R) Platinum 8268 CPU @ 2.90GHz | — | 4 × NVIDIA TITAN V | — | — | Windows Server 2019；已启用 WinRM 5985；性能计数器缺失时使用进程差值回退 |
 | ljz-172-18-4-47 | 检测中心（李景治老师） | 检测中心 | 服务器 | windows | 172.18.4.47 | 未接入（清单） | — | — | — | — | — | Windows Server 2012 R2；RDP 33899，暂不支持采集 |
 | ljz-172-18-4-46 | 检测中心（李景治老师） | 检测中心 | 服务器 | linux | 172.18.4.46 | 未接入（清单） | — | — | — | — | — | CentOS；资料账号 root；网络当前不可达/未加免密 |
 | ljz-172-18-6-17 | 检测中心（李景治老师） | 检测中心 | 服务器 | linux | 172.18.6.17 | 未接入（清单） | — | — | — | — | — | CentOS；资料写 172.18.4.45 → 172.18.6.17:33899；当前不可达 |

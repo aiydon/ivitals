@@ -80,7 +80,17 @@ Passwords are read from files named by `winrm_password_file` (for example
 `~/.config/ivitals/winrm/<alias>.pw`, chmod 600) and are never stored in
 `config.toml` or passed on the command line. Windows records have the same
 schema (`mode = "winrm"`), including per-process user/owner, command line,
-executable, parent, CPU, memory and threads.
+executable, parent, CPU, memory and threads. The helper reads OS/CPU/GPU data
+from PowerShell CIM/WMI (`Win32_OperatingSystem`, `Win32_Processor`,
+`Win32_Process`, `Win32_LogicalDisk`, ...) and `nvidia-smi`; it does not need
+fastfetch installed on the Windows host (fastfetch reads the same sources;
+the dashboard draws OS logos itself).
+
+Timeouts: `winrm_timeout_secs` (default 45) bounds each helper invocation and
+is passed to pywinrm/socket timeouts; the PowerShell scripts are compressed
+before WinRM encoding to stay below the Windows command-line limit. WinRM
+slow-tick warnings use a 20s threshold, and hosts without Windows performance
+counters fall back to `Win32_Process` CPU deltas (excluding the Idle process).
 
 `mode = "inventory"` entries (RDP-only Windows hosts or hosts with temporary
 network/credential issues) are listed by the dashboard but never touched by
