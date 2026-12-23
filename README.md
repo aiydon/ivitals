@@ -74,13 +74,21 @@ power_w = 1500
 note = "free-form note"
 ```
 
-`mode = "inventory"` entries (Windows RDP-only hosts, or hosts still waiting for
-SSH credentials) are listed by the dashboard but never touched by the
-collector. Windows hosts cannot run the embedded bash collector; after a
-reinstall to Debian/Ubuntu and installing the SSH key, flip the entry to
-`mode = "remote"` + `enabled = true`. Hardware is always read from the live
-host/GPU records, so a repaired or removed GPU (or an OS reinstall) is
-reflected automatically; `host.jsonl` is re-probed every 10 minutes.
+`mode = "winrm"` collects Windows hosts with PowerShell over WinRM (NTLM),
+via `src/collector/scripts/winrm_collect.py` and pywinrm (`make winrm-install`).
+Passwords are read from files named by `winrm_password_file` (for example
+`~/.config/ivitals/winrm/<alias>.pw`, chmod 600) and are never stored in
+`config.toml` or passed on the command line. Windows records have the same
+schema (`mode = "winrm"`), including per-process user/owner, command line,
+executable, parent, CPU, memory and threads.
+
+`mode = "inventory"` entries (RDP-only Windows hosts or hosts with temporary
+network/credential issues) are listed by the dashboard but never touched by
+the collector. After a Windows reinstall to Debian/Ubuntu and installing the
+SSH key, flip the entry to `mode = "remote"` + `enabled = true`. Hardware is
+always read from the live host/GPU records, so a repaired or removed GPU (or
+an OS reinstall) is reflected automatically; `host.jsonl` is re-probed every
+10 minutes. Servers without any account/password are not kept in the config.
 
 SSH keys: ivitals uses `ssh-agent` + `~/.ssh/id_ed25519`, ..., or an explicit
 `ssh_key`. Keep passwords out of `config.toml`; add the public key to the
