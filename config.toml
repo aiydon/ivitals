@@ -233,7 +233,7 @@ memory_gb = 256
 gpu_model = "NVIDIA L20"
 gpu_count = 2
 power_w = 1650
-note = "WinRM 5985 超时（可能关机/防火墙）；恢复后把 enabled 改为 true"
+note = "WinRM 5985 超时；iDRAC 显示开机停在 F1/F2 提示（PSU2 配置错误），需现场处理后再启用"
 
 [[servers]]
 alias = "mb1001-r1-26-126"
@@ -385,14 +385,18 @@ note = "Windows；WinRM 5985 已接入"
 # 机柜2 / A100 服务器（Supermicro 418G-Q20X12, 2x Xeon Platinum 8336C, 4x A100 40GB, 2765W）
 [[servers]]
 alias = "zdzx-18-26"
-mode = "inventory"
+mode = "winrm"
+enabled = true
 ssh_host = "172.18.18.26"
+winrm_user = "Administrator"
+winrm_port = 5985
+winrm_password_file = "~/.config/ivitals/winrm/zdzx-18-26.pw"
 os = "windows"
 location = "检测中心"
 rack = "检测中心"
 category = "服务器"
 management_ip = "172.18.18.65"
-note = "Windows；RDP 172.18.18.26:36688，暂不支持采集"
+note = "Windows；已通过服务方式启用 WinRM 5985 并接入采集"
 
 # 检测中心 / 李景治老师服务器
 [[servers]]
