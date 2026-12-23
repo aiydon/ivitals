@@ -25,17 +25,12 @@
   --radius: 14px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --hover: rgba(255, 255, 255, 0.02);
-  --shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
   --logo-ubuntu: #e95420;
-  --logo-ubuntu-accent: #ffb37a;
   --logo-debian: #a81d33;
-  --logo-debian-accent: #f1a4b0;
   --logo-fedora: #4a88c7;
-  --logo-fedora-accent: #a9d6ff;
   --logo-windows: #00a4ef;
-  --logo-windows-accent: #9be0ff;
   --logo-linux: #f5c542;
-  --logo-linux-accent: #ffffff;
 }
 
 :root[data-theme="light"] {
@@ -65,15 +60,10 @@
   --hover: rgba(21, 23, 26, 0.025);
   --shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
   --logo-ubuntu: #c93e0e;
-  --logo-ubuntu-accent: #e95420;
   --logo-debian: #8c162a;
-  --logo-debian-accent: #c2304a;
   --logo-fedora: #2f6aa5;
-  --logo-fedora-accent: #4a88c7;
   --logo-windows: #0078a8;
-  --logo-windows-accent: #0096d6;
   --logo-linux: #9a6a00;
-  --logo-linux-accent: #c28b00;
 }
 
 * {
@@ -2035,8 +2025,8 @@ tbody tr:hover {
 .server-cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 14px;
-  margin-top: 4px;
+  gap: 18px;
+  margin-top: 8px;
 }
 
 .server-cards.is-scanning .server-card:not(.inventory) {
@@ -2056,11 +2046,13 @@ tbody tr:hover {
   border-radius: 12px;
   background: var(--surface);
   box-shadow: var(--shadow);
+  outline: 1px solid transparent;
+  outline-offset: -1px;
   color: var(--fg);
   text-align: left;
   cursor: pointer;
   transition: border-color 0.15s var(--ease), background 0.15s var(--ease),
-    transform 0.15s var(--ease);
+    box-shadow 0.15s var(--ease), transform 0.15s var(--ease);
 }
 
 .server-card:hover {
