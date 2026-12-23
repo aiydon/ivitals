@@ -2,8 +2,15 @@
 
 export type GpuState = "absent" | "ok" | "error";
 
+export interface NetworkAddress {
+  role?: string;
+  ip?: string;
+  mac?: string;
+}
+
 export interface ServerMetaFields {
   note?: string;
+  network?: NetworkAddress[];
 }
 
 export interface ServerInfo extends ServerMetaFields {

@@ -190,6 +190,36 @@ function NeofetchCard({ server }: { server: OverviewServer }) {
   );
 }
 
+function NetworkCard({ server }: { server: OverviewServer }) {
+  const entries =
+    server.network && server.network.length > 0
+      ? server.network
+      : server.host
+        ? [{ role: "连接", ip: server.host }]
+        : [];
+  return (
+    <div className="inset network-inset">
+      <div className="inset-head">
+        <h3>网络</h3>
+        <span className="mono muted">{entries.length} 个地址</span>
+      </div>
+      {entries.length === 0 ? (
+        <div className="inset-empty">未记录 IP / MAC</div>
+      ) : (
+        <div className="network-list">
+          {entries.map((item, index) => (
+            <div className="network-row" key={`${item.ip ?? ""}-${item.mac ?? ""}-${index}`}>
+              <span className="network-role">{item.role ?? "net"}</span>
+              <span className="mono network-ip">{item.ip ?? "—"}</span>
+              <span className="mono network-mac">{item.mac ?? "—"}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function OverviewPanel({
   server,
   loading,
@@ -239,6 +269,7 @@ export function OverviewPanel({
           {host ? " · 显示上次采集的硬件信息" : ""}
         </div>
         <NeofetchCard server={server} />
+        <NetworkCard server={server} />
       </section>
     );
   }
@@ -375,12 +406,15 @@ export function OverviewPanel({
                       style={{ width: `${Math.max(0, Math.min(100, fs.usedPercent))}%` }}
                     />
                   </span>
-                  <span className="mono tiny">{formatPercent(fs.usedPercent)}</span>
+                  <span className="storage-mount-info mono tiny">
+                    {formatPercent(fs.usedPercent)} · 剩 {formatBytes(fs.availableBytes)} / {formatBytes(fs.totalBytes)}
+                  </span>
                 </div>
               ))}
             </div>
           )}
         </div>
+        <NetworkCard server={server} />
       </div>
     </section>
   );

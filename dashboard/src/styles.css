@@ -1221,7 +1221,7 @@ a:focus-visible {
 
 .storage-mount {
   display: grid;
-  grid-template-columns: minmax(64px, 1fr) minmax(56px, 1.4fr) 46px;
+  grid-template-columns: minmax(56px, 1fr) minmax(50px, 1.2fr) minmax(168px, auto);
   align-items: center;
   gap: 9px;
 }
@@ -2286,3 +2286,65 @@ tbody tr:hover {
 }
 
 
+
+
+.network-inset {
+  grid-column: 1 / -1;
+  margin-top: 0;
+}
+
+.network-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.network-row {
+  display: grid;
+  grid-template-columns: 96px minmax(160px, 1fr) minmax(190px, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.network-row:last-child {
+  border-bottom: 0;
+}
+
+.network-role {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.network-ip,
+.network-mac {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.network-mac {
+  color: var(--secondary);
+}
+
+.storage-mount-info {
+  white-space: nowrap;
+  text-align: right;
+}
+
+@media (max-width: 760px) {
+  .network-row {
+    grid-template-columns: 76px minmax(0, 1fr);
+  }
+  .network-mac {
+    grid-column: 2;
+  }
+  .storage-mount {
+    grid-template-columns: minmax(48px, 1fr) minmax(40px, 1fr);
+  }
+  .storage-mount-info {
+    grid-column: 1 / -1;
+    text-align: left;
+  }
+}

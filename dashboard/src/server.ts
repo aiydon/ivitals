@@ -151,6 +151,7 @@ async function buildMeta(url: URL): Promise<MetaResponse> {
     host: s.host,
     configured: true,
     note: s.note,
+    network: s.network,
   }));
   for (const alias of discovered) {
     if (byAlias.has(alias)) continue;
@@ -420,7 +421,7 @@ async function buildOverview(): Promise<OverviewResponse> {
     mode: s.mode,
     host: s.host,
     configured: true,
-    meta: { note: s.note },
+    meta: { note: s.note, network: s.network },
   }));
   const known = new Set(configured.map((s) => s.alias));
   const targets: Target[] = configured.length

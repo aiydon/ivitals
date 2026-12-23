@@ -32,6 +32,7 @@ export interface ConfigServer {
   mode: string;
   host?: string;
   note?: string;
+  network?: Array<{ role?: string; ip?: string; mac?: string }>;
 }
 
 export interface ConfigInfo {
@@ -109,8 +110,18 @@ export async function loadConfig(): Promise<ConfigInfo> {
     const host = typeof s.host === "string" && s.host.trim() ? s.host.trim() : undefined;
     const note =
       typeof s.note === "string" && s.note.trim() ? s.note.trim() : undefined;
+    const network = Array.isArray(s.network)
+      ? s.network
+          .map((item) => record(item))
+          .map((item) => ({
+            role: typeof item.role === "string" ? item.role.trim() : undefined,
+            ip: typeof item.ip === "string" ? item.ip.trim() : undefined,
+            mac: typeof item.mac === "string" ? item.mac.trim() : undefined,
+          }))
+          .filter((item) => item.ip || item.mac || item.role)
+      : undefined;
     const mode = typeof s.mode === "string" ? s.mode : "local";
-    servers.push({ alias, mode, host, note });
+    servers.push({ alias, mode, host, note, network });
   }
 
   return {
