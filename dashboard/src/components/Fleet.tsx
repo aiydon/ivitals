@@ -788,7 +788,9 @@ ${row.flops.basis}`,
                 </span>
                 <span className="compute-chip gpu" title={`GPU 算力：${formatTflops(row.flops.gpuTflops)}`}>
                   <Gpu size={11} strokeWidth={1.8} aria-hidden="true" />
-                  GPU×{row.flops.gpuCount} ({formatTflops(row.flops.gpuTflops)})
+                  {row.flops.gpuCount > 0
+                    ? `GPU×${row.flops.gpuCount} (${formatTflops(row.flops.gpuTflops)})`
+                    : "GPU —"}
                 </span>
               </span>
             </button>

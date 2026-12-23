@@ -227,18 +227,24 @@ export async function resolveDataFile(
   kind: "metrics" | "processes" | "host" | "errors",
 ): Promise<ResolvedDataFile | null> {
   const base = dataFile(date, alias, kind);
-  for (const [path, compressed] of [
-    [base, false],
-    [`${base}.gz`, true],
-  ] as const) {
-    try {
-      const st = await stat(path);
-      if (st.isFile()) return { path, compressed };
-    } catch {
-      // try next candidate
-    }
-  }
-  return null;
+  const candidates = await Promise.all(
+    ([base, `${base}.gz`] as const).map(async (path, index) => {
+      try {
+        const st = await stat(path);
+        return st.isFile()
+          ? { path, compressed: index === 1, mtimeMs: st.mtimeMs }
+          : null;
+      } catch {
+        return null;
+      }
+    }),
+  );
+  const existing = candidates.filter(
+    (item): item is { path: string; compressed: boolean; mtimeMs: number } => item !== null,
+  );
+  if (existing.length === 0) return null;
+  existing.sort((a, b) => b.mtimeMs - a.mtimeMs);
+  return { path: existing[0].path, compressed: existing[0].compressed };
 }
 
 export async function fileSize(path: string): Promise<number | null> {
@@ -289,6 +295,9 @@ async function readTailWindow(
           if (tail.length > maxBytes) tail = tail.subarray(tail.length - maxBytes);
         }
       }
+    } catch {
+      // A corrupt archive must not take down the overview for every host.
+      return null;
     } finally {
       stream.destroy();
     }

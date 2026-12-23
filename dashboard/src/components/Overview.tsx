@@ -254,6 +254,15 @@ export function OverviewPanel({
   }
 
   const hasMetrics = server.lastSeenMs !== null;
+  const hardwareFromConfig =
+    !host &&
+    Boolean(
+      server.cpuModel ||
+        server.cpuCores ||
+        server.memoryGb ||
+        server.gpuModel ||
+        server.gpuCount,
+    );
   const offlineMessage =
     server.status === "error" && server.lastError
       ? `${collectorErrorSummary(server.lastError.kind)} · 采集器会自动重试`
@@ -277,6 +286,7 @@ export function OverviewPanel({
           title={server.lastError?.message ?? server.error ?? undefined}
         >
           {offlineMessage}
+          {hardwareFromConfig ? " · 硬件信息来自配置清单" : ""}
         </div>
         <NeofetchCard server={server} inventory={false} />
       </section>
