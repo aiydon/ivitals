@@ -674,7 +674,7 @@ export function FleetPanel({
             note={
               totals.gpusInventory > 0
                 ? `在线 ${totals.gpusOnline} · 清单 ${totals.gpusInventory}`
-                : "张 GPU"
+                : "张显卡"
             }
             title={
               allRows
