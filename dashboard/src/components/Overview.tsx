@@ -54,6 +54,102 @@ function Stat({
   );
 }
 
+function HostLogo() {
+  return (
+    <svg viewBox="0 0 120 120" fill="none" aria-hidden="true">
+      <rect x="18" y="10" width="84" height="100" rx="12" stroke="currentColor" strokeWidth="2.5" />
+      {[26, 50, 74].map((y) => (
+        <g key={y}>
+          <rect x="30" y={y} width="60" height="18" rx="4" fill="currentColor" opacity="0.12" stroke="currentColor" strokeWidth="1.5" />
+          <circle cx="38" cy={y + 9} r="2" fill="currentColor" />
+          <rect x="48" y={y + 7} width="30" height="4" rx="2" fill="currentColor" opacity="0.35" />
+        </g>
+      ))}
+      <path d="M42 104h36" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function NeofetchCard({
+  server,
+  flops,
+  inventory,
+}: {
+  server: OverviewServer;
+  flops: ReturnType<typeof estimateFlops>;
+  inventory: boolean;
+}) {
+  const host = server.hostMeta;
+  const hostname = host?.hostname ?? server.host ?? server.alias;
+  const os = host?.os ?? server.os ?? (inventory ? "待接入" : server.mode);
+  const cpuModel = host?.cpuModel ?? server.cpuModel ?? "—";
+  const physical = host?.physicalCores ?? server.cpuCores ?? null;
+  const logical = host?.coreCount ?? null;
+  const memory = host?.memTotalBytes
+    ? formatBytes(host.memTotalBytes)
+    : server.memoryGb
+      ? `${server.memoryGb} GiB`
+      : "—";
+  const gpuText = inventory
+    ? server.gpuModel
+      ? `${server.gpuCount ?? 0} × ${server.gpuModel}`
+      : "无 / 未知"
+    : server.gpus.length > 0
+      ? `${server.gpus.length} × ${server.gpus[0].name}`
+      : host?.gpuModels.length
+        ? `${host.gpuModels.length} × ${host.gpuModels[0]}`
+        : "无";
+  const uptime =
+    host?.uptimeSecs !== null && host?.uptimeSecs !== undefined
+      ? formatDuration(host.uptimeSecs * 1000)
+      : inventory
+        ? "—"
+        : "—";
+  const cores =
+    physical !== null || logical !== null
+      ? [physical !== null ? `${physical}C` : null, logical !== null ? `${logical}T` : null]
+          .filter(Boolean)
+          .join(" / ")
+      : "—";
+  const rows: Array<[string, string]> = [
+    ["OS", os],
+    ["Host", hostname],
+    ["CPU", cpuModel],
+    ["Cores", cores],
+    ["Memory", memory],
+    ["GPU", gpuText],
+    ["Compute", `${formatTflops(flops.totalTflops)} (FP32)`],
+    ["Location", [server.location, server.rack, server.category].filter(Boolean).join(" · ") || "—"],
+  ];
+  if (host?.arch) rows.push(["Arch", host.arch]);
+  if (host?.kernel) rows.push(["Kernel", host.kernel]);
+  if (uptime !== "—") rows.push(["Uptime", uptime]);
+  if (server.powerW) rows.push(["Power", `${server.powerW} W`]);
+  if (server.managementIp) rows.push(["MGMT", server.managementIp]);
+  if (server.note && !inventory) rows.push(["Note", server.note]);
+
+  return (
+    <div className="neofetch">
+      <div className="neofetch-logo">
+        <HostLogo />
+      </div>
+      <div className="neofetch-info">
+        <div className="neofetch-title" title={`${hostname}@${os}`}>
+          {hostname}
+          <span className="accent">@</span>
+          {os}
+        </div>
+        {rows.map(([key, value]) => (
+          <div className="neofetch-row" key={key}>
+            <dt>{key}</dt>
+            <dd title={value}>{value}</dd>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function OverviewPanel({
   server,
   loading,
@@ -109,6 +205,7 @@ export function OverviewPanel({
             <span className="section-meta mono">未接入采集</span>
           </div>
         </div>
+        <NeofetchCard server={server} flops={flops} inventory />
         <div className="host-stats">
           <Stat
             label="算力估算"
@@ -140,14 +237,6 @@ export function OverviewPanel({
             }
             note="清单值"
           />
-        </div>
-        <div className="host-facts">
-          <div><span>位置</span><strong>{[server.location, server.rack].filter(Boolean).join(" / ") || "—"}</strong></div>
-          <div><span>系统</span><strong>{server.os ?? host?.os ?? "—"}</strong></div>
-          <div><span>资产编号</span><strong>{server.assetId ?? "—"}</strong></div>
-          <div><span>管理 IP</span><strong>{server.managementIp ?? "—"}</strong></div>
-          <div><span>业务 IP</span><strong>{server.host ?? "—"}</strong></div>
-          <div><span>功耗</span><strong>{server.powerW ? `${server.powerW} W` : "—"}</strong></div>
         </div>
         {server.note && <div className="notice warn">{server.note}</div>}
         <pre className="summary-text" title={flops.basis}>{flops.basis}</pre>
@@ -186,6 +275,8 @@ export function OverviewPanel({
 
       {server.error && <div className="notice error">{server.error}</div>}
 
+      <NeofetchCard server={server} flops={flops} inventory={false} />
+
       <div className="host-stats">
         <Stat
           label="CPU"
@@ -219,15 +310,6 @@ export function OverviewPanel({
           }
           note={`最后采样 ${formatTime(server.lastSeenMs)}`}
         />
-      </div>
-
-      <div className="host-facts">
-        <div><span>CPU</span><strong>{host?.cpuModel ?? server.cpuModel ?? "—"}</strong></div>
-        <div><span>内存</span><strong>{formatBytes(host?.memTotalBytes ?? null)}</strong></div>
-        <div><span>算力估算</span><strong title={flops.basis}>{formatTflops(flops.totalTflops)} (FP32)</strong></div>
-        <div><span>位置</span><strong>{[server.location, server.rack].filter(Boolean).join(" / ") || "—"}</strong></div>
-        <div><span>架构</span><strong>{host?.arch ?? "—"}</strong></div>
-        <div><span>启动</span><strong>{formatDateTime(host?.bootTimeMs ?? null)}</strong></div>
       </div>
 
       <div className="detail-grid">

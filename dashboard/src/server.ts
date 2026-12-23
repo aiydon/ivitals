@@ -139,7 +139,7 @@ async function buildMeta(url: URL): Promise<MetaResponse> {
   const warnings = [...cfg.warnings];
   if (cfg.error) warnings.unshift(cfg.error);
   if (utcDates.length === 0) {
-    warnings.push(`数据目录中没有 YYYY-MM-DD 子目录: ${DATA_DIR}`);
+    warnings.push("数据目录中没有 YYYY-MM-DD 子目录: data/");
   }
 
   const byAlias = new Map(cfg.servers.map((s) => [s.alias, s]));
@@ -171,8 +171,8 @@ async function buildMeta(url: URL): Promise<MetaResponse> {
 
   return {
     generatedAt: Date.now(),
-    dataDir: DATA_DIR,
-    configPath: CONFIG_PATH,
+    dataDir: "data/",
+    configPath: "config.toml",
     intervalSecs: cfg.intervalSecs,
     processIntervalSecs: cfg.processIntervalSecs,
     retentionDays: cfg.retentionDays,
@@ -395,7 +395,7 @@ async function buildOverview(): Promise<OverviewResponse> {
   const discovered = await discoverAliases(dates);
   const warnings = [...cfg.warnings];
   if (cfg.error) warnings.unshift(cfg.error);
-  if (dates.length === 0) warnings.push(`数据目录为空或不可读: ${DATA_DIR}`);
+  if (dates.length === 0) warnings.push("数据目录为空或不可读: data/");
 
   interface Target {
     alias: string;
@@ -688,7 +688,7 @@ async function buildSeries(url: URL): Promise<SeriesResponse> {
   if (!ALIAS_RE.test(server)) throw new HttpError(400, "server 参数缺失或非法");
   const tzOffset = readTz(url);
   const utcDates = await listDates();
-  if (utcDates.length === 0) throw new HttpError(404, `数据目录为空或不可读: ${DATA_DIR}`);
+  if (utcDates.length === 0) throw new HttpError(404, "数据目录为空或不可读: data/");
   const localDates = localDatesFromUtc(utcDates, tzOffset);
 
   const to = url.searchParams.get("to") ?? localDates[0];
@@ -877,7 +877,7 @@ async function buildCores(url: URL): Promise<CoresResponse> {
   if (!ALIAS_RE.test(server)) throw new HttpError(400, "server 参数缺失或非法");
   const tzOffset = readTz(url);
   const utcDates = await listDates();
-  if (utcDates.length === 0) throw new HttpError(404, `数据目录为空或不可读: ${DATA_DIR}`);
+  if (utcDates.length === 0) throw new HttpError(404, "数据目录为空或不可读: data/");
   const localDates = localDatesFromUtc(utcDates, tzOffset);
 
   const to = url.searchParams.get("to") ?? localDates[0];
@@ -1038,6 +1038,6 @@ if (server.hostname === "0.0.0.0" || server.hostname === "::") {
       : "  note:    no authentication; expose only on a trusted network (set IVITALS_AUTH_USER/PASS to enable Basic auth)",
   );
 }
-console.log(`  project: ${PROJECT_ROOT}`);
-console.log(`  config:  ${CONFIG_PATH}`);
-console.log(`  data:    ${DATA_DIR} (read-only)`);
+console.log(`  project: ${PROJECT_ROOT.split("/").pop()}`);
+console.log(`  config:  ${CONFIG_PATH.split("/").pop()}`);
+console.log(`  data:    ${DATA_DIR.split("/").pop()} (read-only)`);

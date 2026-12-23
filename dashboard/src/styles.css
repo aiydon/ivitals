@@ -25,6 +25,7 @@
   --radius: 14px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --hover: rgba(255, 255, 255, 0.02);
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
 }
 
 :root[data-theme="light"] {
@@ -52,6 +53,7 @@
   --series-temp: #c2553f;
   --series-power: #a86f22;
   --hover: rgba(21, 23, 26, 0.025);
+  --shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
 }
 
 * {
@@ -247,17 +249,42 @@ p {
   display: flex;
   flex-direction: column;
   gap: 1px;
+  max-height: calc(100vh - 330px);
+  overflow-y: auto;
+}
+
+.side-search {
+  width: calc(100% - 20px);
+  height: 30px;
+  margin: 0 10px 8px;
+  padding: 0 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--raised);
+  color: var(--fg);
+  font-size: 11px;
+}
+
+.side-search::placeholder {
+  color: var(--muted);
+}
+
+.side-empty {
+  padding: 10px;
+  color: var(--muted);
+  font-size: 11px;
 }
 
 .host-row {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 1px;
   width: 100%;
-  min-height: 36px;
+  min-height: 42px;
   height: auto;
-  padding: 0 10px;
+  padding: 5px 10px;
   border: 0;
   border-radius: 8px;
   background: transparent;
@@ -299,7 +326,8 @@ p {
 
 .host-meta {
   flex: none;
-  max-width: 88px;
+  width: 100%;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1826,12 +1854,18 @@ tbody tr:hover {
   }
 
   .host-row {
+    flex-direction: row;
+    align-items: center;
     width: auto;
     min-height: 32px;
     padding: 0 12px;
     border: 1px solid var(--border);
     border-radius: 999px;
     white-space: nowrap;
+  }
+
+  .host-meta {
+    display: none;
   }
 
   .host-row .host-meta {
@@ -1980,8 +2014,8 @@ tbody tr:hover {
 
 .server-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
   margin-top: 4px;
 }
 
@@ -1995,12 +2029,13 @@ tbody tr:hover {
   align-items: stretch;
   justify-content: flex-start;
   height: auto;
-  gap: 10px;
+  gap: 9px;
   min-width: 0;
-  padding: 14px 16px;
-  border: 1px solid var(--border);
+  padding: 12px 14px;
+  border: 1px solid var(--border-strong);
   border-radius: 12px;
   background: var(--surface);
+  box-shadow: var(--shadow);
   color: var(--fg);
   text-align: left;
   cursor: pointer;
@@ -2009,7 +2044,7 @@ tbody tr:hover {
 }
 
 .server-card:hover {
-  border-color: var(--border-strong);
+  border-color: var(--accent);
   background: var(--raised);
   transform: translateY(-1px);
 }
@@ -2084,7 +2119,7 @@ tbody tr:hover {
 .card-stats {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 4px 10px;
+  gap: 3px 10px;
   color: var(--secondary);
   font-size: 11px;
   line-height: 1.4;
@@ -2131,7 +2166,7 @@ tbody tr:hover {
 .card-note {
   display: -webkit-box;
   overflow: hidden;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
   -webkit-box-orient: vertical;
   color: var(--muted);
   font-size: 11px;
@@ -2167,5 +2202,88 @@ tbody tr:hover {
 @media (max-width: 760px) {
   .server-cards {
     grid-template-columns: 1fr;
+  }
+}
+
+
+/* ---------- neofetch-style host identity ---------- */
+
+.neofetch {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 18px;
+  align-items: center;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--raised);
+}
+
+.neofetch-logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+}
+
+.neofetch-logo svg {
+  width: 112px;
+  height: 112px;
+}
+
+.neofetch-info {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px 18px;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.neofetch-title {
+  grid-column: 1 / -1;
+  margin-bottom: 4px;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 14px;
+  color: var(--fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.neofetch-title .accent {
+  color: var(--accent);
+}
+
+.neofetch-row {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+
+.neofetch-row dt {
+  flex: none;
+  width: 64px;
+  color: var(--accent);
+}
+
+.neofetch-row dd {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--secondary);
+}
+
+@media (max-width: 760px) {
+  .neofetch {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+
+  .neofetch-info {
+    grid-template-columns: 1fr;
+    width: 100%;
   }
 }

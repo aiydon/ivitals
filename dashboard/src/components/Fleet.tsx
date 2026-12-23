@@ -68,6 +68,7 @@ interface HostHistory {
   inventory: boolean;
   location: string | null;
   rack: string | null;
+  remark: string;
   category: string | null;
   os: string | null;
   note: string | null;
@@ -183,6 +184,9 @@ function emptyHistory(server: OverviewServer): HostHistory {
     inventory: isInventoryServer(server),
     location: server.location ?? null,
     rack: server.rack ?? null,
+    remark: [server.location, server.rack && server.rack !== server.location ? server.rack : null]
+      .filter(Boolean)
+      .join(" · ") || server.note || server.hostMeta?.hostname || server.mode,
     category: server.category ?? null,
     os: server.os ?? server.hostMeta?.os ?? null,
     note: server.note ?? null,
@@ -272,6 +276,9 @@ function summarize(
     inventory: false,
     location: server.location ?? null,
     rack: server.rack ?? null,
+    remark: [server.location, server.rack && server.rack !== server.location ? server.rack : null]
+      .filter(Boolean)
+      .join(" · ") || server.note || server.hostMeta?.hostname || server.mode,
     category: server.category ?? null,
     os: server.os ?? server.hostMeta?.os ?? null,
     note: server.note ?? null,
@@ -763,17 +770,8 @@ ${row.flops.basis}`,
                     {STATUS_LABEL[row.status]}
                   </span>
                 </span>
-                <span className="card-sub mono">
-                  {row.location ?? row.hostMeta?.hostname ?? "—"}
-                </span>
-                <span className="card-sub muted">
-                  {[
-                    row.category ?? row.mode,
-                    row.hostMeta?.hostname ?? row.os,
-                    row.rack && row.rack !== row.location ? row.rack : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
+                <span className="card-sub" title={row.note ?? row.remark}>
+                  {row.remark}
                 </span>
               </span>
 
@@ -789,42 +787,30 @@ ${row.flops.basis}`,
                 </span>
               ) : (
                 <>
-                  <span className="card-pair">
-                    <span
-                      className="card-metric"
-                      title={`区间均值 ${formatPercent(row.cpuAvg)} · p95 ${formatPercent(row.cpuP95)} · 最新 ${formatPercent(row.latestCpu)}`}
-                    >
-                      <span className="card-metric-label">CPU</span>
-                      <strong>{formatPercent(row.cpuAvg)}</strong>
-                      <Sparkline points={row.points} />
-                    </span>
-                    <span
-                      className="card-metric"
-                      title={`区间均值 ${formatPercent(row.memAvg)} · ${formatBytes(row.memUsedBytes)} / ${formatBytes(row.memTotalBytes)}`}
-                    >
-                      <span className="card-metric-label">内存</span>
-                      <strong>{formatPercent(row.memAvg)}</strong>
-                      <Sparkline points={row.points} field="mem" />
+                <span className="card-stats">
+                  <span title={`区间均值 ${formatPercent(row.cpuAvg)} · p95 ${formatPercent(row.cpuP95)} · 最新 ${formatPercent(row.latestCpu)}`}>
+                    <b>CPU</b> {formatPercent(row.cpuAvg)}
+                  </span>
+                  <span title={`区间均值 ${formatPercent(row.memAvg)} · ${formatBytes(row.memUsedBytes)} / ${formatBytes(row.memTotalBytes)}`}>
+                    <b>内存</b> {formatPercent(row.memAvg)}
+                  </span>
+                  <span title={`区间均值 ${formatPercent(row.gpuAvg)} · 显存 ${formatBytes(row.gpuUsedBytes)} / ${formatBytes(row.gpuTotalBytes)}`}>
+                    <b>GPU</b> {row.gpus > 0 ? `${row.gpus} 张 · ${formatPercent(row.gpuAvg)}` : "—"}
+                  </span>
+                  <span title={`最新 ${formatPercent(row.latestFs)} · 已用 ${formatBytes(row.fsUsedBytes)} / ${formatBytes(row.fsTotalBytes)} · 读 ${formatRate(row.latestRead)} 写 ${formatRate(row.latestWrite)}`}>
+                    <b>磁盘</b> {formatPercent(row.latestFs)}
+                    <span className="card-disk-io mono">
+                      ↓{formatRateCompact(row.latestRead)} ↑{formatRateCompact(row.latestWrite)}
                     </span>
                   </span>
-                  <span className="card-stats">
-                    <span title={`区间均值 ${formatPercent(row.gpuAvg)} · 显存 ${formatBytes(row.gpuUsedBytes)} / ${formatBytes(row.gpuTotalBytes)}`}>
-                      <b>GPU</b> {row.gpus > 0 ? `${row.gpus} 张 · ${formatPercent(row.gpuAvg)}` : "—"}
-                    </span>
-                    <span title={`最新 ${formatPercent(row.latestFs)} · 已用 ${formatBytes(row.fsUsedBytes)} / ${formatBytes(row.fsTotalBytes)} · 读 ${formatRate(row.latestRead)} 写 ${formatRate(row.latestWrite)}`}>
-                      <b>磁盘</b> {formatPercent(row.latestFs)}
-                      <span className="card-disk-io mono">
-                        ↓{formatRateCompact(row.latestRead)} ↑{formatRateCompact(row.latestWrite)}
-                      </span>
-                    </span>
-                    <span title={`覆盖 ${row.coverage ?? "—"}%（自首个样本起）`}>
-                      <b>覆盖</b> {row.coverage === null ? "—" : `${row.coverage.toFixed(1)}%`}
-                    </span>
-                    <span title={formatDateTime(row.lastPointMs)}>
-                      <b>最后</b> {relativeTime(row.lastPointMs)}
-                    </span>
+                  <span title={`覆盖 ${row.coverage ?? "—"}%（自首个样本起）`}>
+                    <b>覆盖</b> {row.coverage === null ? "—" : `${row.coverage.toFixed(1)}%`}
                   </span>
-                  {row.error && <span className="card-error">{row.error}</span>}
+                  <span title={formatDateTime(row.lastPointMs)}>
+                    <b>最后</b> {relativeTime(row.lastPointMs)}
+                  </span>
+                </span>
+                {row.error && <span className="card-error">{row.error}</span>}
                 </>
               )}
 
@@ -881,11 +867,8 @@ ${row.flops.basis}`,
                   </span>
                 </span>
                 <span className="fleet-sub">
-                  <span className="mono">{row.location ?? row.hostMeta?.hostname ?? "—"}</span>
-                  <span className="muted"> · {row.hostMeta?.hostname ?? row.mode}</span>
-                </span>
-                <span className="fleet-sub">
-                  <span className="mono">算力 ≈ {formatTflops(row.flops.totalTflops)}</span>
+                  <span className="mono">{row.remark}</span>
+                  <span className="muted"> · 算力 {formatTflops(row.flops.totalTflops)}</span>
                 </span>
                 {row.error && <span className="fleet-error">{row.error}</span>}
               </span>

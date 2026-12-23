@@ -85,7 +85,7 @@ export async function loadConfig(): Promise<ConfigInfo> {
   } catch (error) {
     return {
       ...fallback,
-      error: `无法读取配置 ${CONFIG_PATH}: ${
+      error: `无法读取配置 config.toml: ${
         error instanceof Error ? error.message : String(error)
       }`,
     };
@@ -96,7 +96,7 @@ export async function loadConfig(): Promise<ConfigInfo> {
   } catch (error) {
     return {
       ...fallback,
-      error: `配置文件解析失败 ${CONFIG_PATH}: ${
+      error: `配置文件解析失败 config.toml: ${
         error instanceof Error ? error.message : String(error)
       }`,
     };

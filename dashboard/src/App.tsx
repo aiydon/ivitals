@@ -57,6 +57,25 @@ function StatusDot({ status }: { status: string }) {
   return <span className={`status-dot ${status}`} aria-hidden="true" />;
 }
 
+interface HostRow {
+  alias: string;
+  status: string;
+  hostMeta: { hostname: string | null } | null;
+  location?: string;
+  rack?: string;
+  note?: string;
+  mode?: string;
+}
+
+function hostRemark(host: HostRow): string {
+  const parts = [
+    host.location,
+    host.rack && host.rack !== host.location ? host.rack : null,
+  ].filter(Boolean);
+  if (parts.length > 0) return parts.join(" · ");
+  return host.note ?? host.hostMeta?.hostname ?? host.mode ?? "—";
+}
+
 export function App() {
   const [meta, setMeta] = useState<MetaResponse | null>(null);
   const [metaError, setMetaError] = useState<string | null>(null);
@@ -65,6 +84,7 @@ export function App() {
   const [busy, setBusy] = useState(false);
   const [nonce, setNonce] = useState(0);
   const [route, setRoute] = useState<Route>(parseRoute);
+  const [hostQuery, setHostQuery] = useState("");
   const [selected, setSelected] = useState(() => {
     const initial = parseRoute();
     if (initial.alias) return initial.alias;
@@ -169,17 +189,37 @@ export function App() {
     return <main className="app-loading"><div className="empty-state">正在读取配置与数据目录</div></main>;
   }
 
-  const hostRows =
+  const hostRows: HostRow[] =
     overview?.servers.map((server) => ({
       alias: server.alias,
       status: server.status,
       hostMeta: server.hostMeta,
+      location: server.location,
+      rack: server.rack,
+      note: server.note,
+      mode: server.mode,
     })) ??
     meta.servers.map((server) => ({
       alias: server.alias,
       status: "no-data",
       hostMeta: null,
+      location: server.location,
+      rack: server.rack,
+      note: server.note,
+      mode: server.mode,
     }));
+  const query = hostQuery.trim().toLowerCase();
+  const visibleHosts = hostRows.filter(
+    (host) =>
+      !query ||
+      [
+        host.alias,
+        host.hostMeta?.hostname ?? "",
+        host.location ?? "",
+        host.rack ?? "",
+        host.note ?? "",
+      ].some((value) => value.toLowerCase().includes(query)),
+  );
 
   const selectedServer = overview?.servers.find((server) => server.alias === selected) ?? null;
   const selectedInventory =
@@ -237,9 +277,19 @@ export function App() {
         </nav>
 
         <div className="side-block">
-          <div className="side-label">主机（{hostRows.length}）</div>
+          <div className="side-label">
+            主机（{visibleHosts.length}/{hostRows.length}）
+          </div>
+          <input
+            className="side-search"
+            type="search"
+            value={hostQuery}
+            placeholder="搜索主机 / 备注"
+            aria-label="搜索主机"
+            onChange={(event) => setHostQuery(event.target.value)}
+          />
           <div className="host-list">
-            {hostRows.map((host) => (
+            {visibleHosts.map((host) => (
               <button
                 type="button"
                 className={`host-row ${!isFleet && host.alias === selected ? "active" : ""}`}
@@ -247,16 +297,20 @@ export function App() {
                 onClick={() => openHost(host.alias, route.tab)}
                 aria-current={!isFleet && host.alias === selected ? "true" : undefined}
                 aria-label={`选择主机 ${host.alias}`}
+                title={`${host.alias} · ${hostRemark(host)}${host.hostMeta?.hostname ? ` · ${host.hostMeta.hostname}` : ""}`}
               >
                 <span className="host-id">
                   <StatusDot status={host.status} />
                   <span>{host.alias}</span>
                 </span>
-                <span className="host-meta mono">
-                  {host.hostMeta?.hostname ?? "—"}
+                <span className="host-meta">
+                  {hostRemark(host)}
                 </span>
               </button>
             ))}
+            {visibleHosts.length === 0 && (
+              <div className="side-empty">没有匹配的主机</div>
+            )}
           </div>
         </div>
 
@@ -267,7 +321,7 @@ export function App() {
           </div>
           <div className="side-path mono" title={meta.dataDir}>
             <Database size={13} strokeWidth={1.5} aria-hidden="true" />
-            <span>…/{meta.dataDir.split("/").slice(-2).join("/")}</span>
+            <span>{meta.dataDir}</span>
           </div>
           <div
             className="mono tiny"
