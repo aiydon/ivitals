@@ -3,20 +3,7 @@
 export type GpuState = "absent" | "ok" | "error";
 
 export interface ServerMetaFields {
-  enabled?: boolean;
-  os?: string;
-  location?: string;
-  category?: string;
-  rack?: string;
-  assetId?: string;
-  managementIp?: string;
   note?: string;
-  cpuModel?: string;
-  cpuCores?: number;
-  memoryGb?: number;
-  gpuModel?: string;
-  gpuCount?: number;
-  powerW?: number;
 }
 
 export interface ServerInfo extends ServerMetaFields {
@@ -87,7 +74,7 @@ export interface OverviewServer extends ServerMetaFields {
   alias: string;
   mode: string;
   host?: string;
-  status: "online" | "stale" | "no-data" | "inventory" | "error";
+  status: "online" | "stale" | "no-data" | "error";
   lastSeenMs: number | null;
   lastFileMtimeMs: number | null;
   date: string | null;

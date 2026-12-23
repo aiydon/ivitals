@@ -31,20 +31,7 @@ export interface ConfigServer {
   alias: string;
   mode: string;
   host?: string;
-  enabled: boolean;
-  os?: string;
-  location?: string;
-  category?: string;
-  rack?: string;
-  assetId?: string;
-  managementIp?: string;
   note?: string;
-  cpuModel?: string;
-  cpuCores?: number;
-  memoryGb?: number;
-  gpuModel?: string;
-  gpuCount?: number;
-  powerW?: number;
 }
 
 export interface ConfigInfo {
@@ -119,35 +106,11 @@ export async function loadConfig(): Promise<ConfigInfo> {
       continue;
     }
     seen.add(alias);
-    const host = typeof s.ssh_host === "string" && s.ssh_host ? s.ssh_host : undefined;
-    const str = (key: string) =>
-      typeof s[key] === "string" && (s[key] as string).trim()
-        ? (s[key] as string).trim()
-        : undefined;
-    const numField = (key: string) =>
-      typeof s[key] === "number" && Number.isFinite(s[key] as number)
-        ? (s[key] as number)
-        : undefined;
+    const host = typeof s.host === "string" && s.host.trim() ? s.host.trim() : undefined;
+    const note =
+      typeof s.note === "string" && s.note.trim() ? s.note.trim() : undefined;
     const mode = typeof s.mode === "string" ? s.mode : "local";
-    servers.push({
-      alias,
-      mode,
-      host,
-      enabled: s.enabled === false ? false : true,
-      os: str("os"),
-      location: str("location"),
-      category: str("category"),
-      rack: str("rack"),
-      assetId: str("asset_id"),
-      managementIp: str("management_ip"),
-      note: str("note"),
-      cpuModel: str("cpu_model"),
-      cpuCores: numField("cpu_cores"),
-      memoryGb: numField("memory_gb"),
-      gpuModel: str("gpu_model"),
-      gpuCount: numField("gpu_count"),
-      powerW: numField("power_w"),
-    });
+    servers.push({ alias, mode, host, note });
   }
 
   return {

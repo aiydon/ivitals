@@ -3,9 +3,9 @@
  *
  * These are rough upper bounds from vendor specs / core counts and clocks,
  * NOT benchmark results. CPU uses physical cores × base clock × FLOPs per
- * cycle; GPU uses published FP32 dense TFLOPS per card. Runtime host info
- * always wins over the static inventory fields so repaired/replaced GPUs or
- * a reinstalled OS are reflected automatically.
+ * cycle; GPU uses published FP32 dense TFLOPS per card. Inputs come only from
+ * cached/runtime host records so repaired/replaced GPUs or a reinstalled OS
+ * are reflected automatically.
  */
 
 import type { GpuInfo, OverviewServer } from "./types";
@@ -14,10 +14,8 @@ export interface FlopsInput {
   cpuModel?: string | null;
   /** Physical cores across all sockets; falls back to threads / 2 when absent. */
   cpuCores?: number | null;
-  /** Per-card GPU model names (runtime), preferred over gpuModel/gpuCount. */
+  /** Cached/current per-card GPU model names. */
   gpuModels?: string[] | null;
-  gpuModel?: string | null;
-  gpuCount?: number | null;
 }
 
 export interface FlopsEstimate {
@@ -83,15 +81,7 @@ export function estimateFlops(input: FlopsInput): FlopsEstimate {
     }
   }
 
-  const gpuNames =
-    input.gpuModels && input.gpuModels.length > 0
-      ? input.gpuModels
-      : input.gpuModel
-        ? Array.from(
-            { length: Math.max(0, Math.floor(input.gpuCount ?? 0)) },
-            () => input.gpuModel as string,
-          )
-        : [];
+  const gpuNames = input.gpuModels ?? [];
   let gpuTflops: number | null = null;
   const perCard: string[] = [];
   for (const name of gpuNames) {
@@ -134,38 +124,26 @@ export function formatTflopsShort(value: number | null): string {
 }
 
 
-/**
- * Estimate a configured host's compute from runtime data when available,
- * otherwise from static config metadata. Offline hosts with no metrics yet
- * still use the inventory values so they can be sorted consistently.
- */
+/** Estimate a host's compute strictly from cached/runtime host.jsonl data. */
 export function estimateServerFlops(
   server: OverviewServer,
   latestGpus: GpuInfo[] = [],
 ): FlopsEstimate {
-  const inventory =
-    server.status === "inventory" ||
-    server.mode === "inventory" ||
-    server.enabled === false;
   const host = server.hostMeta;
-  const cpuModel = host?.cpuModel ?? server.cpuModel ?? null;
+  const cpuModel = host?.cpuModel ?? null;
   const cpuCores =
     host?.physicalCores ??
-    server.cpuCores ??
     (host?.coreCount ? Math.round(host.coreCount / 2) : null);
-  if (inventory || server.gpu === null) {
-    return estimateFlops({
-      cpuModel,
-      cpuCores,
-      gpuModels: server.gpuModel ? undefined : host?.gpuModels,
-      gpuModel: server.gpuModel ?? null,
-      gpuCount: server.gpuCount ?? host?.gpuModels.length ?? 0,
-    });
-  }
-  const effectiveGpus = latestGpus.length > 0 ? latestGpus : server.gpus;
-  return estimateFlops({
-    cpuModel,
-    cpuCores,
-    gpuModels: effectiveGpus.map((gpu) => gpu.name),
-  });
+  const effectiveGpus =
+    server.status === "online"
+      ? latestGpus.length > 0
+        ? latestGpus
+        : server.gpus
+      : server.gpus.length > 0
+        ? server.gpus
+        : null;
+  const gpuModels = effectiveGpus
+      ? effectiveGpus.map((gpu) => gpu.name)
+      : host?.gpuModels ?? [];
+  return estimateFlops({ cpuModel, cpuCores, gpuModels });
 }

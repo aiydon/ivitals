@@ -16,7 +16,6 @@ const STATUS_LABEL: Record<OverviewServer["status"], string> = {
   error: "离线",
   stale: "数据过期",
   "no-data": "待采集",
-  inventory: "未接入",
 };
 
 function Status({ status }: { status: OverviewServer["status"] }) {
@@ -124,36 +123,24 @@ function AsciiLogo({ os }: { os: string }) {
   );
 }
 
-function NeofetchCard({
-  server,
-  inventory,
-}: {
-  server: OverviewServer;
-  inventory: boolean;
-}) {
+function NeofetchCard({ server }: { server: OverviewServer }) {
   const host = server.hostMeta;
   const hostname = host?.hostname ?? server.host ?? server.alias;
-  const os = host?.os ?? server.os ?? (inventory ? "待接入" : server.mode);
-  const cpuModel = host?.cpuModel ?? server.cpuModel ?? "—";
-  const physical = host?.physicalCores ?? server.cpuCores ?? null;
+  const os = host?.os ?? "未知";
+  const cpuModel = host?.cpuModel ?? "—";
+  const physical = host?.physicalCores ?? null;
   const logical = host?.coreCount ?? null;
-  const memory = host?.memTotalBytes
-    ? formatBytes(host.memTotalBytes)
-    : server.memoryGb
-      ? `${server.memoryGb} GiB`
-      : "—";
+  const memory = host?.memTotalBytes ? formatBytes(host.memTotalBytes) : "—";
   const gpuText =
-    inventory || server.gpu === null
-      ? server.gpuModel
-        ? `${server.gpuCount ?? 0} × ${server.gpuModel}`
+    server.gpus.length > 0
+      ? `${server.gpus.length} × ${server.gpus[0].name}`
+      : server.gpu?.state === "absent"
+        ? "无"
         : host?.gpuModels.length
-          ? `${host.gpuModels.length} × ${host.gpuModels[0]}`
-          : "无 / 未知"
-      : server.gpus.length > 0
-        ? `${server.gpus.length} × ${server.gpus[0].name}`
-        : host?.gpuModels.length
-          ? `${host.gpuModels.length} × ${host.gpuModels[0]}`
-          : "无";
+          ? `${host.gpuModels.length} × ${host.gpuModels[0]}${server.status === "online" ? "" : "（缓存）"}`
+          : host
+            ? "无 / 未知"
+            : "未知";
   const cores =
     physical !== null || logical !== null
       ? [physical !== null ? `${physical}C` : null, logical !== null ? `${logical}T` : null]
@@ -176,13 +163,10 @@ function NeofetchCard({
     ["Memory", memory],
     ["GPU", gpuText],
     ["算力", flopsText],
-    ["Location", [server.location, server.rack, server.category].filter(Boolean).join(" · ") || "—"],
+    ["备注", server.note ?? "—"],
   ];
   if (host?.arch) rows.push(["Arch", host.arch]);
   if (host?.kernel) rows.push(["Kernel", host.kernel]);
-  if (server.powerW) rows.push(["Power", `${server.powerW} W`]);
-  if (server.managementIp) rows.push(["MGMT", server.managementIp]);
-  if (server.note && !inventory) rows.push(["Note", server.note]);
 
   return (
     <div className="neofetch">
@@ -228,41 +212,7 @@ export function OverviewPanel({
 
   const host = server.hostMeta;
   const now = Date.now();
-  const inventory =
-    server.status === "inventory" ||
-    server.mode === "inventory" ||
-    server.enabled === false;
-  const flops = estimateServerFlops(server);
-
-  if (inventory) {
-    return (
-      <section className="panel">
-        <div className="section-head">
-          <div>
-            <h2>清单信息</h2>
-          </div>
-          <div className="section-status">
-            <Status status={server.status} />
-            <span className="section-meta mono">未接入采集</span>
-          </div>
-        </div>
-        <NeofetchCard server={server} inventory />
-        {server.note && <div className="notice warn">{server.note}</div>}
-        <pre className="summary-text" title={flops.basis}>{flops.basis}</pre>
-      </section>
-    );
-  }
-
   const hasMetrics = server.lastSeenMs !== null;
-  const hardwareFromConfig =
-    !host &&
-    Boolean(
-      server.cpuModel ||
-        server.cpuCores ||
-        server.memoryGb ||
-        server.gpuModel ||
-        server.gpuCount,
-    );
   const offlineMessage =
     server.status === "error" && server.lastError
       ? `${collectorErrorSummary(server.lastError.kind)} · 采集器会自动重试`
@@ -286,9 +236,9 @@ export function OverviewPanel({
           title={server.lastError?.message ?? server.error ?? undefined}
         >
           {offlineMessage}
-          {hardwareFromConfig ? " · 硬件信息来自配置清单" : ""}
+          {host ? " · 显示上次采集的硬件信息" : ""}
         </div>
-        <NeofetchCard server={server} inventory={false} />
+        <NeofetchCard server={server} />
       </section>
     );
   }
@@ -328,7 +278,7 @@ export function OverviewPanel({
         </div>
       )}
 
-      <NeofetchCard server={server} inventory={false} />
+      <NeofetchCard server={server} />
 
       <div className="host-stats">
         <Stat

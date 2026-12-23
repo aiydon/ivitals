@@ -150,20 +150,7 @@ async function buildMeta(url: URL): Promise<MetaResponse> {
     mode: s.mode,
     host: s.host,
     configured: true,
-    enabled: s.enabled,
-    os: s.os,
-    location: s.location,
-    category: s.category,
-    rack: s.rack,
-    assetId: s.assetId,
-    managementIp: s.managementIp,
     note: s.note,
-    cpuModel: s.cpuModel,
-    cpuCores: s.cpuCores,
-    memoryGb: s.memoryGb,
-    gpuModel: s.gpuModel,
-    gpuCount: s.gpuCount,
-    powerW: s.powerW,
   }));
   for (const alias of discovered) {
     if (byAlias.has(alias)) continue;
@@ -426,7 +413,6 @@ async function buildOverview(): Promise<OverviewResponse> {
     mode: string;
     host?: string;
     configured: boolean;
-    enabled: boolean;
     meta: Record<string, unknown>;
   }
   const configured: Target[] = cfg.servers.map((s) => ({
@@ -434,22 +420,7 @@ async function buildOverview(): Promise<OverviewResponse> {
     mode: s.mode,
     host: s.host,
     configured: true,
-    enabled: s.enabled,
-    meta: {
-      os: s.os,
-      location: s.location,
-      category: s.category,
-      rack: s.rack,
-      assetId: s.assetId,
-      managementIp: s.managementIp,
-      note: s.note,
-      cpuModel: s.cpuModel,
-      cpuCores: s.cpuCores,
-      memoryGb: s.memoryGb,
-      gpuModel: s.gpuModel,
-      gpuCount: s.gpuCount,
-      powerW: s.powerW,
-    },
+    meta: { note: s.note },
   }));
   const known = new Set(configured.map((s) => s.alias));
   const targets: Target[] = configured.length
@@ -458,7 +429,6 @@ async function buildOverview(): Promise<OverviewResponse> {
         alias,
         mode: "unknown",
         configured: false,
-        enabled: true,
         meta: {},
       }));
   for (const alias of discovered) {
@@ -468,7 +438,6 @@ async function buildOverview(): Promise<OverviewResponse> {
         mode: "unknown",
         host: undefined,
         configured: false,
-        enabled: true,
         meta: {},
       });
     }
@@ -479,12 +448,9 @@ async function buildOverview(): Promise<OverviewResponse> {
   const servers: OverviewServer[] = [];
 
   for (const target of targets) {
-    const isInventory = target.mode === "inventory" || !target.enabled;
     const host = await readLatestHost(target.alias, dates);
     const latest = await readLatestMetrics(target.alias, dates);
-    const lastError = isInventory
-      ? null
-      : await readLatestError(target.alias, dates);
+    const lastError = await readLatestError(target.alias, dates);
     const baseMeta = (target.meta ?? {}) as Record<string, unknown>;
     if (!latest) {
       servers.push({
@@ -492,7 +458,7 @@ async function buildOverview(): Promise<OverviewResponse> {
         mode: target.mode,
         host: target.host,
         ...baseMeta,
-        status: isInventory ? "inventory" : lastError ? "error" : "no-data",
+        status: lastError ? "error" : "no-data",
         lastSeenMs: null,
         lastFileMtimeMs: null,
         date: null,
@@ -528,13 +494,11 @@ async function buildOverview(): Promise<OverviewResponse> {
       mode: target.mode,
       host: target.host,
       ...baseMeta,
-      status: isInventory
-        ? "inventory"
-        : fresh
-          ? "online"
-          : activeError
-            ? "error"
-            : "stale",
+      status: fresh
+        ? "online"
+        : activeError
+          ? "error"
+          : "stale",
       lastSeenMs: latest.tsMs,
       lastFileMtimeMs: latest.mtimeMs,
       date: latest.date,

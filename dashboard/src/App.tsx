@@ -69,20 +69,13 @@ interface HostRow {
   alias: string;
   status: string;
   hostMeta: { hostname: string | null } | null;
-  location?: string;
-  rack?: string;
   note?: string;
   mode?: string;
   flopsTotal?: number | null;
 }
 
 function hostRemark(host: HostRow): string {
-  const parts = [
-    host.location,
-    host.rack && host.rack !== host.location ? host.rack : null,
-  ].filter(Boolean);
-  if (parts.length > 0) return parts.join(" · ");
-  return host.note ?? host.hostMeta?.hostname ?? host.mode ?? "—";
+  return host.note ?? host.hostMeta?.hostname ?? host.mode ?? "-";
 }
 
 export function App() {
@@ -211,8 +204,6 @@ export function App() {
       alias: server.alias,
       status: server.status,
       hostMeta: server.hostMeta,
-      location: server.location,
-      rack: server.rack,
       note: server.note,
       mode: server.mode,
       flopsTotal: estimateServerFlops(server).totalTflops,
@@ -221,8 +212,6 @@ export function App() {
       alias: server.alias,
       status: "no-data",
       hostMeta: null,
-      location: server.location,
-      rack: server.rack,
       note: server.note,
       mode: server.mode,
       flopsTotal: null,

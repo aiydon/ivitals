@@ -32,7 +32,6 @@ const STATUS_LABEL: Record<OverviewServer["status"], string> = {
   error: "离线",
   stale: "数据过期",
   "no-data": "待采集",
-  inventory: "未接入",
 };
 
 interface HostHistory {
@@ -68,20 +67,7 @@ interface HostHistory {
   largestGapSecs: number;
   lastPointMs: number | null;
   error: string | null;
-  inventory: boolean;
-  location: string | null;
-  rack: string | null;
   remark: string;
-  category: string | null;
-  os: string | null;
-  note: string | null;
-  managementIp: string | null;
-  cpuModel: string | null;
-  physicalCores: number | null;
-  memoryGb: number | null;
-  gpuModel: string | null;
-  gpuCount: number | null;
-  powerW: number | null;
   flops: FlopsEstimate;
 }
 
@@ -118,12 +104,8 @@ function weighted(
 }
 
 function gpuCountForRow(row: HostHistory): number {
-  if (row.gpus > 0) return row.gpus;
-  return row.status === "online" ? 0 : (row.gpuCount ?? 0);
+  return row.gpus > 0 ? row.gpus : row.flops.gpuCount;
 }
-
-const isInventoryServer = (server: OverviewServer) =>
-  server.status === "inventory" || server.mode === "inventory" || server.enabled === false;
 
 
 function emptyHistory(server: OverviewServer): HostHistory {
@@ -132,7 +114,7 @@ function emptyHistory(server: OverviewServer): HostHistory {
     mode: server.mode,
     status: server.status,
     hostMeta: server.hostMeta,
-    gpus: isInventoryServer(server) ? server.gpus.length || server.gpuCount || 0 : server.gpus.length,
+    gpus: server.gpus.length,
     points: [],
     fsMax: null,
     fsUsedBytes: null,
@@ -162,25 +144,7 @@ function emptyHistory(server: OverviewServer): HostHistory {
     error: server.lastError
       ? collectorErrorSummary(server.lastError.kind, server.lastError.message)
       : null,
-    inventory: isInventoryServer(server),
-    location: server.location ?? null,
-    rack: server.rack ?? null,
-    remark: [server.location, server.rack && server.rack !== server.location ? server.rack : null]
-      .filter(Boolean)
-      .join(" · ") || server.note || server.hostMeta?.hostname || server.mode,
-    category: server.category ?? null,
-    os: server.os ?? server.hostMeta?.os ?? null,
-    note: server.note ?? null,
-    managementIp: server.managementIp ?? null,
-    cpuModel: server.hostMeta?.cpuModel ?? server.cpuModel ?? null,
-    physicalCores:
-      server.hostMeta?.physicalCores ??
-      server.cpuCores ??
-      (server.hostMeta?.coreCount ? Math.round(server.hostMeta.coreCount / 2) : null),
-    memoryGb: server.memoryGb ?? null,
-    gpuModel: server.gpuModel ?? server.hostMeta?.gpuModels[0] ?? null,
-    gpuCount: server.gpuCount ?? null,
-    powerW: server.powerW ?? null,
+    remark: server.note ?? server.hostMeta?.hostname ?? server.mode,
     flops: estimateServerFlops(server, []),
   };
 }
@@ -256,25 +220,7 @@ function summarize(
     error: server.lastError
       ? collectorErrorSummary(server.lastError.kind, server.lastError.message)
       : null,
-    inventory: false,
-    location: server.location ?? null,
-    rack: server.rack ?? null,
-    remark: [server.location, server.rack && server.rack !== server.location ? server.rack : null]
-      .filter(Boolean)
-      .join(" · ") || server.note || server.hostMeta?.hostname || server.mode,
-    category: server.category ?? null,
-    os: server.os ?? server.hostMeta?.os ?? null,
-    note: server.note ?? null,
-    managementIp: server.managementIp ?? null,
-    cpuModel: server.hostMeta?.cpuModel ?? server.cpuModel ?? null,
-    physicalCores:
-      server.hostMeta?.physicalCores ??
-      server.cpuCores ??
-      (server.hostMeta?.coreCount ? Math.round(server.hostMeta.coreCount / 2) : null),
-    memoryGb: server.memoryGb ?? null,
-    gpuModel: server.gpuModel ?? server.hostMeta?.gpuModels[0] ?? null,
-    gpuCount: server.gpuCount ?? null,
-    powerW: server.powerW ?? null,
+    remark: server.note ?? server.hostMeta?.hostname ?? server.mode,
     flops: estimateServerFlops(server, latestGpus),
   };
 }
@@ -411,7 +357,7 @@ export function FleetPanel({
   }, [meta]);
 
   const servers = overview?.servers ?? [];
-  const monitoredServers = servers.filter((server) => !isInventoryServer(server));
+  const monitoredServers = servers;
   const serverKey = monitoredServers.map((server) => server.alias).join(",");
 
   useEffect(() => {
@@ -446,7 +392,6 @@ export function FleetPanel({
         if (controller.signal.aborted) throw cause;
         return {
           ...emptyHistory(server),
-          inventory: false,
           error:
             (server.lastError
               ? collectorErrorSummary(server.lastError.kind, server.lastError.message)
@@ -478,23 +423,12 @@ export function FleetPanel({
 
   const allRows = useMemo(() => {
     if (!rows) return null;
-    const byAlias = new Map(rows.map((row) => [row.alias, row]));
-    const out: HostHistory[] = [];
-    for (const server of servers) {
-      const row = byAlias.get(server.alias);
-      if (row) out.push(row);
-      else if (isInventoryServer(server)) out.push(emptyHistory(server));
-    }
-    for (const row of rows) {
-      if (!servers.some((server) => server.alias === row.alias)) out.push(row);
-    }
-    return orderHosts(out, (row) => row.flops.totalTflops);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, overview]);
+    return orderHosts(rows, (row) => row.flops.totalTflops);
+  }, [rows]);
 
   const totals = useMemo(() => {
     if (!allRows) return null;
-    const monitoredRows = allRows.filter((row) => !row.inventory);
+    const monitoredRows = allRows;
     const samples = monitoredRows.reduce((sum, row) => sum + row.samples, 0);
     const covered = monitoredRows.filter((row) => row.coverage !== null && row.samples > 0);
     const coverage =
@@ -502,9 +436,6 @@ export function FleetPanel({
         ? covered.reduce((sum, row) => sum + (row.coverage ?? 0), 0) / covered.length
         : null;
     const gpusOnline = monitoredRows.reduce((sum, row) => sum + row.gpus, 0);
-    const gpusInventory = allRows
-      .filter((row) => row.inventory)
-      .reduce((sum, row) => sum + row.gpus, 0);
     const largestGap = monitoredRows.reduce((max, row) => Math.max(max, row.largestGapSecs), 0);
     const flops = allRows.reduce(
       (sum, row) => (row.flops.totalTflops === null ? sum : sum + row.flops.totalTflops),
@@ -533,7 +464,6 @@ export function FleetPanel({
       samples,
       coverage,
       gpusOnline,
-      gpusInventory,
       largestGap,
       days,
       flops,
@@ -550,14 +480,12 @@ export function FleetPanel({
     const needle = query.trim().toLowerCase();
     return (allRows ?? []).filter((row) => {
       if (statusFilter === "online" && row.status !== "online") return false;
-      if (statusFilter === "issues" && (row.status === "online" || row.inventory)) return false;
+      if (statusFilter === "issues" && row.status === "online") return false;
       if (!needle) return true;
       return [
         row.alias,
         row.hostMeta?.hostname ?? "",
-        row.location ?? "",
-        row.managementIp ?? "",
-        row.note ?? "",
+        row.remark,
       ].some((value) => value.toLowerCase().includes(needle));
     });
   }, [allRows, query, statusFilter]);
@@ -670,17 +598,13 @@ export function FleetPanel({
           />
           <Kpi
             label="GPU"
-            value={String(totals.gpusOnline + totals.gpusInventory)}
-            note={
-              totals.gpusInventory > 0
-                ? `在线 ${totals.gpusOnline} · 清单 ${totals.gpusInventory}`
-                : "张显卡"
-            }
+            value={String(totals.gpusOnline)}
+            note="张显卡"
             title={
               allRows
-                ?.filter((row) => row.gpus > 0)
-                .map((row) => `${row.alias} ×${row.gpus}${row.inventory ? " (清单)" : ""}`)
-                .join("\n") || "未检测到 NVIDIA GPU"
+                ?.filter((row) => gpuCountForRow(row) > 0)
+                .map((row) => `${row.alias} ×${gpuCountForRow(row)}`)
+                .join("\n") || "未检测或未知 GPU"
             }
           />
           <Kpi
@@ -711,7 +635,7 @@ ${row.flops.basis}`,
           {visible.map((row) => (
             <button
               type="button"
-              className={`server-card ${row.status} ${row.inventory ? "inventory" : ""} ${interactive ? "" : "static"}`}
+              className={`server-card ${row.status} ${interactive ? "" : "static"}`}
               key={row.alias}
               onClick={interactive ? () => onSelect(row.alias) : undefined}
               aria-disabled={!interactive}
@@ -727,29 +651,17 @@ ${row.flops.basis}`,
                   </span>
                 </span>
                 <span className="card-sub-row">
-                  <span className="card-sub" title={row.note ?? row.remark}>
+                  <span className="card-sub" title={row.remark}>
                     {row.remark}
                   </span>
-                  {!row.inventory && (
-                    <span className="card-age mono">
-                      {row.status === "error" ? "等待恢复" : relativeTime(row.lastPointMs)}
-                    </span>
-                  )}
+                  <span className="card-age mono">
+                    {row.status === "error" ? "等待恢复" : relativeTime(row.lastPointMs)}
+                  </span>
                 </span>
               </span>
 
-              {row.inventory ? (
-                <span className="card-inventory">
-                  <span className="card-inv-grid">
-                    <span><b>CPU</b> {row.cpuModel ?? "—"}{row.physicalCores ? ` × ${row.physicalCores} 核` : ""}</span>
-                    <span><b>内存</b> {row.memoryGb ? `${row.memoryGb} GiB` : "—"}</span>
-                    <span><b>GPU</b> {row.gpuModel ? `${row.gpuCount ?? row.gpus} × ${row.gpuModel}` : "无 / 未知"}</span>
-                    <span><b>功耗</b> {row.powerW ? `${row.powerW} W` : "—"}</span>
-                  </span>
-                  {row.note && <span className="card-note">{row.note}</span>}
-                </span>
-              ) : (
-                <>
+              <>
+
                 <span className="card-stats">
                   <span title={`区间均值 ${formatPercent(row.cpuAvg)} · p95 ${formatPercent(row.cpuP95)} · 最新 ${formatPercent(row.latestCpu)}`}>
                     <b>CPU</b> {formatPercent(row.cpuAvg)}
@@ -778,8 +690,7 @@ ${row.flops.basis}`,
                     {row.error}
                   </span>
                 )}
-                </>
-              )}
+              </>
 
               <span className="card-foot" title={row.flops.basis}>
                 <span className="compute-chip cpu" title={`CPU 算力：${formatTflops(row.flops.cpuTflops)}`}>

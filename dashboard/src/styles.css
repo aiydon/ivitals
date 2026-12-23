@@ -1967,23 +1967,14 @@ tbody tr:hover {
 
 }
 
-/* ---------- server cards (overview inventory + live hosts) ---------- */
+/* ---------- server cards ---------- */
 
 .status.error {
   color: var(--muted);
 }
 
-.status.inventory {
-  color: var(--muted);
-}
-
 .status-dot.error,
 .status.error .status-dot {
-  background: var(--muted);
-}
-
-.status-dot.inventory,
-.status.inventory .status-dot {
   background: var(--muted);
 }
 
@@ -1999,7 +1990,7 @@ tbody tr:hover {
   margin-top: 12px;
 }
 
-.server-cards.is-scanning .server-card:not(.inventory) {
+.server-cards.is-scanning .server-card {
   opacity: 0.6;
 }
 
@@ -2041,11 +2032,6 @@ tbody tr:hover {
   background: var(--surface);
   transform: none;
   box-shadow: var(--shadow);
-}
-
-.server-card.inventory {
-  background: var(--raised);
-  border-style: dashed;
 }
 
 .card-head {
@@ -2105,49 +2091,6 @@ tbody tr:hover {
 .card-disk-io {
   margin-left: 3px;
   white-space: nowrap;
-}
-
-.card-inventory {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  color: var(--secondary);
-  font-size: 11px;
-  line-height: 1.45;
-}
-
-.card-inv-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px 10px;
-}
-
-.card-inv-grid span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.card-inv-grid b {
-  margin-right: 4px;
-  color: var(--muted);
-  font-weight: 500;
-}
-
-.card-note {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-line-clamp: 1;
-  -webkit-box-orient: vertical;
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.4;
-}
-
-.card-error,
-.card-hint {
-  color: var(--muted);
-  font-size: 11px;
 }
 
 .card-foot {

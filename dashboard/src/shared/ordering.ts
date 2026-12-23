@@ -1,8 +1,6 @@
-/** Shared host ordering: online first, offline/stale next, inventory last. */
+/** Shared host ordering: online first, then the rest (errors/no-data), each by FLOPS. */
 export function hostStatusRank(status: string): number {
-  if (status === "online") return 0;
-  if (status === "inventory") return 2;
-  return 1;
+  return status === "online" ? 0 : 1;
 }
 
 export function orderHosts<T extends { status: string; alias: string }>(
