@@ -86,6 +86,7 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
                         &host,
                         &user,
                         server.ssh_key.clone(),
+                        server.ssh_password_file.clone(),
                         server.ssh_port,
                         server.connect_timeout_secs,
                         server.exec_timeout_secs,

@@ -80,7 +80,9 @@ For Windows hosts reachable over SMB but with WinRM disabled, use
 WinRM once; see `docs/windows-collection.md`.
 Passwords are read from files named by `winrm_password_file` (for example
 `~/.config/ivitals/winrm/<alias>.pw`, chmod 600) and are never stored in
-`config.toml` or passed on the command line. Windows records have the same
+`config.toml` or passed on the command line. Linux SSH hosts may set
+`ssh_password_file` as a fallback after publickey/agent authentication.
+Windows records have the same
 schema (`mode = "winrm"`), including per-process user/owner, command line,
 executable, parent, CPU, memory and threads. The helper reads OS/CPU/GPU data
 from PowerShell CIM/WMI (`Win32_OperatingSystem`, `Win32_Processor`,

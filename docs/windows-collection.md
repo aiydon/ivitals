@@ -2,7 +2,7 @@
 
 ## 主方案：WinRM + PowerShell
 
-可达 Windows 主机统一走 `mode = "winrm"`：
+Windows 主机由独立的 `WinRmCollector` 处理，**不会回退到 Linux 的 bash 脚本**；所有 Windows 采集都走 `mode = "winrm"`：
 
 - 传输：WinRM over NTLM（`pywinrm`），默认 `5985`
 - 采集：PowerShell CIM/WMI + `nvidia-smi`
@@ -57,4 +57,4 @@ make winrm-bootstrap HOST=10.16.0.10 PASSWORD_FILE=~/.config/ivitals/winrm/<alia
 - `ljz-172-18-4-47`：Windows 主机不可达
 - `ljz-172-18-4-46`、`ljz-172-18-6-17`：Linux 主机不可达
 
-网络不可达时采集器不会卡住其他主机：每个主机独立任务，连接失败会被分类写入 `errors.jsonl`，看板显示为中性“离线”。
+网络不可达时采集器不会卡住其他主机：每个主机独立任务，连接失败会被分类写入 `errors.jsonl`，看板显示为中性“离线”。所有已配置主机都保持自动重试；开机/网络恢复后无需修改配置即可自动开始采集（Linux ljz 主机通过 `ssh_password_file` 在公钥认证失败后回退密码认证）。

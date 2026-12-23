@@ -23,6 +23,9 @@ pub struct Server {
     /// ssh-agent first, then probes ~/.ssh/id_ed25519|id_ecdsa|id_rsa.
     #[serde(default)]
     pub ssh_key: Option<String>,
+    /// Optional password file used only after ssh-agent/public key auth fails.
+    #[serde(default)]
+    pub ssh_password_file: Option<String>,
     /// Explicit SSH port. When omitted, a matching `Port` in
     /// `~/.ssh/config` is used (if any), else 22.
     #[serde(default)]

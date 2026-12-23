@@ -164,11 +164,21 @@ fn find_entry(blocks: &[SshBlock], host: &str) -> Option<SshEntry> {
         })
 }
 
+fn expand_tilde(path: &str) -> String {
+    if let Some(rest) = path.strip_prefix("~/") {
+        if let Some(home) = std::env::var_os("HOME") {
+            return format!("{}/{}", home.to_string_lossy(), rest);
+        }
+    }
+    path.to_string()
+}
+
 pub struct RemoteCollector {
     alias: String,
     host: String,
     user: String,
     ssh_key: Option<String>,
+    ssh_password_file: Option<String>,
     /// Explicit port from config.toml; wins over `~/.ssh/config`.
     ssh_port: Option<u16>,
     connect_timeout: Duration,
@@ -191,6 +201,7 @@ impl RemoteCollector {
         host: &str,
         user: &str,
         ssh_key: Option<String>,
+        ssh_password_file: Option<String>,
         ssh_port: Option<u16>,
         connect_timeout_secs: u64,
         exec_timeout_secs: u64,
@@ -202,6 +213,7 @@ impl RemoteCollector {
             host: host.to_string(),
             user: user.to_string(),
             ssh_key,
+            ssh_password_file,
             ssh_port,
             connect_timeout: Duration::from_secs(connect_timeout_secs),
             exec_timeout: Duration::from_secs(exec_timeout_secs),
@@ -245,12 +257,22 @@ impl RemoteCollector {
                 return Ok(());
             }
         }
+        if let Some(password_file) = &self.ssh_password_file {
+            let path = expand_tilde(password_file);
+            if let Ok(password) = std::fs::read_to_string(&path) {
+                let password = password.trim_end_matches(['\r', '\n']);
+                let _ = session.userauth_password(&self.user, password);
+                if session.authenticated() {
+                    return Ok(());
+                }
+            }
+        }
         Err(CollectError::Remote(format!(
-            "auth as {}@{} failed (tried ssh-agent + {} key file(s)); configure ssh_key \
-             or load the key into the ssh-agent",
+            "auth as {}@{} failed (tried ssh-agent + {} key file(s) + password-file={})",
             self.user,
             self.host,
-            candidates.len()
+            candidates.len(),
+            self.ssh_password_file.is_some()
         )))
     }
 
