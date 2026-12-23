@@ -219,6 +219,9 @@ export function App() {
         host.rack ?? "",
         host.note ?? "",
       ].some((value) => value.toLowerCase().includes(query)),
+  ).sort(
+    (a, b) =>
+      Number(a.status === "inventory") - Number(b.status === "inventory"),
   );
 
   const selectedServer = overview?.servers.find((server) => server.alias === selected) ?? null;

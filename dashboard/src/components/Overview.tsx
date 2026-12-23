@@ -54,18 +54,80 @@ function Stat({
   );
 }
 
-function HostLogo() {
+function HostLogo({ os }: { os: string }) {
+  const text = (os || "").toLowerCase();
+  const kind = text.includes("windows")
+    ? "windows"
+    : text.includes("ubuntu")
+      ? "ubuntu"
+      : text.includes("debian")
+        ? "debian"
+        : text.includes("fedora")
+          ? "fedora"
+          : text.includes("linux")
+            ? "linux"
+            : "linux";
+  const color =
+    kind === "windows"
+      ? "#00a4ef"
+      : kind === "ubuntu"
+        ? "#e95420"
+        : kind === "debian"
+          ? "#a81d33"
+          : kind === "fedora"
+            ? "#4a88c7"
+            : "currentColor";
+  if (kind === "windows") {
+    return (
+      <svg viewBox="0 0 120 120" fill="none" aria-hidden="true" style={{ color }}>
+        <rect x="18" y="18" width="38" height="38" rx="4" fill="currentColor" />
+        <rect x="64" y="18" width="38" height="38" rx="4" fill="currentColor" />
+        <rect x="18" y="64" width="38" height="38" rx="4" fill="currentColor" />
+        <rect x="64" y="64" width="38" height="38" rx="4" fill="currentColor" />
+      </svg>
+    );
+  }
+  if (kind === "ubuntu") {
+    return (
+      <svg viewBox="0 0 120 120" fill="none" aria-hidden="true" style={{ color }}>
+        <circle cx="60" cy="60" r="36" stroke="currentColor" strokeWidth="6" />
+        <circle cx="60" cy="60" r="11" stroke="currentColor" strokeWidth="5" />
+        <circle cx="60" cy="21" r="7" fill="currentColor" />
+        <circle cx="93.5" cy="81" r="7" fill="currentColor" />
+        <circle cx="26.5" cy="81" r="7" fill="currentColor" />
+      </svg>
+    );
+  }
+  if (kind === "debian") {
+    return (
+      <svg viewBox="0 0 120 120" fill="none" aria-hidden="true" style={{ color }}>
+        <path
+          d="M62 16c28 0 44 20 44 44 0 26-20 44-46 44-24 0-44-18-44-42 0-20 15-36 35-36 18 0 32 13 32 31 0 15-11 27-26 27-12 0-22-9-22-21 0-10 8-18 18-18 8 0 14 5 14 13 0 6-5 11-11 11-5 0-9-4-9-9 0-4 3-7 7-7"
+          stroke="currentColor"
+          strokeWidth="6"
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
+  if (kind === "fedora") {
+    return (
+      <svg viewBox="0 0 120 120" fill="currentColor" aria-hidden="true" style={{ color }}>
+        <path d="M82 22c-20 0-32 12-32 32v9H39v14h11v21h15V77h12V63H65v-8c0-9 5-14 14-14h5V22h-2z" />
+        <circle cx="86" cy="88" r="8" opacity="0.55" />
+      </svg>
+    );
+  }
   return (
-    <svg viewBox="0 0 120 120" fill="none" aria-hidden="true">
-      <rect x="18" y="10" width="84" height="100" rx="12" stroke="currentColor" strokeWidth="2.5" />
-      {[26, 50, 74].map((y) => (
-        <g key={y}>
-          <rect x="30" y={y} width="60" height="18" rx="4" fill="currentColor" opacity="0.12" stroke="currentColor" strokeWidth="1.5" />
-          <circle cx="38" cy={y + 9} r="2" fill="currentColor" />
-          <rect x="48" y={y + 7} width="30" height="4" rx="2" fill="currentColor" opacity="0.35" />
-        </g>
-      ))}
-      <path d="M42 104h36" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+    <svg viewBox="0 0 120 120" fill="none" aria-hidden="true" style={{ color }}>
+      <ellipse cx="60" cy="68" rx="30" ry="34" fill="currentColor" opacity="0.9" />
+      <circle cx="60" cy="36" r="21" fill="currentColor" />
+      <ellipse cx="60" cy="72" rx="18" ry="23" fill="var(--raised)" />
+      <path d="M60 49l-12 8h24z" fill="currentColor" />
+      <circle cx="51" cy="34" r="3" fill="var(--raised)" />
+      <circle cx="69" cy="34" r="3" fill="var(--raised)" />
+      <path d="M36 66c-10 8-12 20-4 24 6 3 12-6 14-16M84 66c10 8 12 20 4 24-6 3-12-6-14-16" fill="currentColor" />
+      <path d="M40 100c0-6 9-9 20-9s20 3 20 9-9 7-20 7-20-1-20-7z" fill="currentColor" />
     </svg>
   );
 }
@@ -131,7 +193,7 @@ function NeofetchCard({
   return (
     <div className="neofetch">
       <div className="neofetch-logo">
-        <HostLogo />
+        <HostLogo os={os} />
       </div>
       <div className="neofetch-info">
         <div className="neofetch-title" title={`${hostname}@${os}`}>
