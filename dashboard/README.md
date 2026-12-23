@@ -26,7 +26,7 @@
   避免长期运行时反复扫描大规模 JSONL。缺口检测仍会显示中断区间
 - **进程详情**：表格行可展开，查看用户/UID、父进程、完整命令行、工作目录 `cwd`、可执行文件 `exe`；
   Windows (WinRM) 进程记录 `DOMAIN\User`、完整命令行、exe、父进程、CPU/RSS/线程/累计 CPU
-- **主机详情 neofetch 风格**：左侧按系统显示 logo（Ubuntu/Debian/Fedora/Linux/Windows），右侧 OS/CPU/核数/内存/GPU/算力/位置/内核/uptime/功耗等一行式信息
+- **主机详情 neofetch 风格**：左侧按系统显示彩色字符画 logo（fastfetch/neofetch 风格：Ubuntu/Debian/Fedora/Linux/Windows），右侧 OS/CPU/核数/内存/GPU/算力/位置/内核/uptime/功耗等一行式信息
 - **磁盘可视化**：时序页“磁盘吞吐 + 最高盘使用率”图（读/写 B/s 与百分比双轴）；
   主机概览显示当前读/写/util 与每个挂载点容量条
 - **GPU/内存可视化**：时序页用“内存 / 磁盘 / GPU 显存 / GPU 温度”标签切换，只渲染当前图表；
