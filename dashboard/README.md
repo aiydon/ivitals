@@ -80,7 +80,7 @@ IVITALS_AUTH_USER=view IVITALS_AUTH_PASS='***' make start-bg
 - 配置：`../config.toml`
 - 数据：`../data/`
 - 日期目录：`data/YYYY-MM-DD/`（UTC）；已完成的历史日期可能被 collector 压缩为 `.jsonl.gz`，看板透明读取
-- 文件：`{alias}-metrics.jsonl` / `{alias}-processes.jsonl` / `{alias}-host.jsonl`
+- 文件：`{alias}-metrics.jsonl` / `{alias}-processes.jsonl` / `{alias}-host.jsonl` / `{alias}-errors.jsonl`
 
 可用环境变量覆盖：
 
