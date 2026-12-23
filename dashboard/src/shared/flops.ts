@@ -8,6 +8,8 @@
  * a reinstalled OS are reflected automatically.
  */
 
+import type { GpuInfo, OverviewServer } from "./types";
+
 export interface FlopsInput {
   cpuModel?: string | null;
   /** Physical cores across all sockets; falls back to threads / 2 when absent. */
@@ -123,4 +125,41 @@ export function formatTflops(value: number | null): string {
   if (value === null || !Number.isFinite(value)) return "—";
   if (value >= 1000) return `${(value / 1000).toFixed(2)} PFLOPS`;
   return `${value.toFixed(1)} TFLOPS`;
+}
+
+
+/**
+ * Estimate a configured host's compute from runtime data when available,
+ * otherwise from static config metadata. Offline hosts with no metrics yet
+ * still use the inventory values so they can be sorted consistently.
+ */
+export function estimateServerFlops(
+  server: OverviewServer,
+  latestGpus: GpuInfo[] = [],
+): FlopsEstimate {
+  const inventory =
+    server.status === "inventory" ||
+    server.mode === "inventory" ||
+    server.enabled === false;
+  const host = server.hostMeta;
+  const cpuModel = host?.cpuModel ?? server.cpuModel ?? null;
+  const cpuCores =
+    host?.physicalCores ??
+    server.cpuCores ??
+    (host?.coreCount ? Math.round(host.coreCount / 2) : null);
+  if (inventory || server.gpu === null) {
+    return estimateFlops({
+      cpuModel,
+      cpuCores,
+      gpuModels: server.gpuModel ? undefined : host?.gpuModels,
+      gpuModel: server.gpuModel ?? null,
+      gpuCount: server.gpuCount ?? host?.gpuModels.length ?? 0,
+    });
+  }
+  const effectiveGpus = latestGpus.length > 0 ? latestGpus : server.gpus;
+  return estimateFlops({
+    cpuModel,
+    cpuCores,
+    gpuModels: effectiveGpus.map((gpu) => gpu.name),
+  });
 }

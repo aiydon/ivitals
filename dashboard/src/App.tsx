@@ -19,6 +19,7 @@ import { OverviewPanel } from "./components/Overview";
 import { ProcessPanel } from "./components/ProcessPanel";
 import { SeriesPanel } from "./components/SeriesPanel";
 import { formatDateTime } from "./format";
+import { estimateServerFlops } from "./shared/flops";
 import type { MetaResponse, OverviewResponse } from "./shared/types";
 import { useTheme } from "./theme";
 
@@ -65,6 +66,7 @@ interface HostRow {
   rack?: string;
   note?: string;
   mode?: string;
+  flopsTotal?: number | null;
 }
 
 function hostRemark(host: HostRow): string {
@@ -198,6 +200,7 @@ export function App() {
       rack: server.rack,
       note: server.note,
       mode: server.mode,
+      flopsTotal: estimateServerFlops(server).totalTflops,
     })) ??
     meta.servers.map((server) => ({
       alias: server.alias,
@@ -207,6 +210,7 @@ export function App() {
       rack: server.rack,
       note: server.note,
       mode: server.mode,
+      flopsTotal: null,
     }));
   const query = hostQuery.trim().toLowerCase();
   const visibleHosts = hostRows.filter(
@@ -221,7 +225,9 @@ export function App() {
       ].some((value) => value.toLowerCase().includes(query)),
   ).sort(
     (a, b) =>
-      Number(a.status === "inventory") - Number(b.status === "inventory"),
+      Number(a.status === "inventory") - Number(b.status === "inventory") ||
+      (b.flopsTotal ?? -1) - (a.flopsTotal ?? -1) ||
+      a.alias.localeCompare(b.alias),
   );
 
   const selectedServer = overview?.servers.find((server) => server.alias === selected) ?? null;

@@ -14,7 +14,7 @@ import {
   relativeTime,
 } from "../format";
 import { collectorErrorSummary } from "../shared/collectorError";
-import { estimateFlops, formatTflops, type FlopsEstimate } from "../shared/flops";
+import { estimateServerFlops, formatTflops, type FlopsEstimate } from "../shared/flops";
 import type {
   GpuInfo,
   MetaResponse,
@@ -28,7 +28,7 @@ type Metric = "cpu" | "mem" | "gpuUtil" | "iowait" | "diskRead" | "diskWrite";
 
 const STATUS_LABEL: Record<OverviewServer["status"], string> = {
   online: "在线",
-  error: "采集异常",
+  error: "离线",
   stale: "数据过期",
   "no-data": "无数据",
   inventory: "未接入",
@@ -119,35 +119,6 @@ function weighted(
 const isInventoryServer = (server: OverviewServer) =>
   server.status === "inventory" || server.mode === "inventory" || server.enabled === false;
 
-function estimateServerFlops(
-  server: OverviewServer,
-  latestGpus: GpuInfo[],
-): FlopsEstimate {
-  const inventory = isInventoryServer(server);
-  const host = server.hostMeta;
-  const effectiveGpus = latestGpus.length > 0 ? latestGpus : server.gpus;
-  const cpuModel = host?.cpuModel ?? server.cpuModel ?? null;
-  const cpuCores =
-    host?.physicalCores ??
-    server.cpuCores ??
-    (host?.coreCount ? Math.round(host.coreCount / 2) : null);
-  if (inventory) {
-    return estimateFlops({
-      cpuModel,
-      cpuCores,
-      gpuModels: server.gpuModel ? undefined : host?.gpuModels,
-      gpuModel: server.gpuModel ?? null,
-      gpuCount: server.gpuCount ?? host?.gpuModels.length ?? 0,
-    });
-  }
-  // Runtime data wins: a repaired/removed GPU shows up in latestGpus, not in
-  // the static sheet fields.
-  return estimateFlops({
-    cpuModel,
-    cpuCores,
-    gpuModels: effectiveGpus.map((gpu) => gpu.name),
-  });
-}
 
 function emptyHistory(server: OverviewServer): HostHistory {
   return {
@@ -531,7 +502,12 @@ export function FleetPanel({
     for (const row of rows) {
       if (!servers.some((server) => server.alias === row.alias)) out.push(row);
     }
-    return out;
+    return out.sort(
+      (a, b) =>
+        Number(a.inventory) - Number(b.inventory) ||
+        (b.flops.totalTflops ?? -1) - (a.flops.totalTflops ?? -1) ||
+        a.alias.localeCompare(b.alias),
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, overview]);
 
@@ -653,7 +629,7 @@ export function FleetPanel({
             [
               ["all", "全部"],
               ["online", "在线"],
-              ["issues", "异常"],
+              ["issues", "离线"],
               ["inventory", "未接入"],
             ] as const
           ).map(([key, label]) => (
@@ -720,11 +696,7 @@ export function FleetPanel({
           <Kpi
             label="主机"
             value={`${totals.onlineCount}/${allRows?.length ?? servers.length}`}
-            note={
-              totals.errorCount > 0
-                ? `在线 / 在册 · 异常 ${totals.errorCount}`
-                : "在线 / 在册"
-            }
+            note="在线 / 在册"
           />
           <Kpi label="总样本" value={totals.samples.toLocaleString()} note="metrics 行数" />
           <Kpi
@@ -820,11 +792,21 @@ ${row.flops.basis}`,
                   <span title={`覆盖 ${row.coverage ?? "—"}%（自首个样本起）`}>
                     <b>覆盖</b> {row.coverage === null ? "—" : `${row.coverage.toFixed(1)}%`}
                   </span>
-                  <span title={formatDateTime(row.lastPointMs)}>
-                    <b>最后</b> {relativeTime(row.lastPointMs)}
-                  </span>
+                  {row.status === "error" ? (
+                    <span title={row.error ?? undefined}>
+                      <b>状态</b> 等待恢复
+                    </span>
+                  ) : (
+                    <span title={formatDateTime(row.lastPointMs)}>
+                      <b>最后</b> {relativeTime(row.lastPointMs)}
+                    </span>
+                  )}
                 </span>
-                {row.error && <span className="card-error">{row.error}</span>}
+                {row.error && row.status !== "error" && (
+                  <span className="card-hint" title={row.error}>
+                    {row.error}
+                  </span>
+                )}
                 </>
               )}
 
@@ -884,7 +866,11 @@ ${row.flops.basis}`,
                   <span className="mono">{row.remark}</span>
                   <span className="muted"> · 算力 {formatTflops(row.flops.totalTflops)}</span>
                 </span>
-                {row.error && <span className="fleet-error">{row.error}</span>}
+                {row.error && (
+                  <span className="fleet-error" title={row.error}>
+                    {row.status === "error" ? "离线，等待连接恢复" : row.error}
+                  </span>
+                )}
               </span>
 
               <span
@@ -991,8 +977,14 @@ ${row.flops.basis}`,
                 data-label="最后数据"
                 title={formatDateTime(row.lastPointMs)}
               >
-                <strong className="stat-time">{relativeTime(row.lastPointMs)}</strong>
-                <span className="stat-note mono">{formatDateTime(row.lastPointMs)}</span>
+                {row.status === "error" ? (
+                  <strong className="stat-time">等待恢复</strong>
+                ) : (
+                  <>
+                    <strong className="stat-time">{relativeTime(row.lastPointMs)}</strong>
+                    <span className="stat-note mono">{formatDateTime(row.lastPointMs)}</span>
+                  </>
+                )}
               </span>
 
             </button>

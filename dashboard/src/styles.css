@@ -688,6 +688,13 @@ a:focus-visible {
   border-color: rgba(229, 103, 103, 0.3);
 }
 
+.notice.offline {
+  border-color: var(--border);
+  background: var(--raised);
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .notice.error strong,
 .notice.error p,
 .banner.err strong,
@@ -841,7 +848,7 @@ a:focus-visible {
 
 .fleet-error {
   margin-top: 4px;
-  color: var(--err);
+  color: var(--muted);
   font-size: 11px;
 }
 
@@ -2013,7 +2020,7 @@ tbody tr:hover {
 /* ---------- server cards (overview inventory + live hosts) ---------- */
 
 .status.error {
-  color: var(--err);
+  color: var(--muted);
 }
 
 .status.inventory {
@@ -2022,7 +2029,7 @@ tbody tr:hover {
 
 .status-dot.error,
 .status.error .status-dot {
-  background: var(--err);
+  background: var(--muted);
 }
 
 .status-dot.inventory,
@@ -2167,8 +2174,9 @@ tbody tr:hover {
   line-height: 1.4;
 }
 
-.card-error {
-  color: var(--err);
+.card-error,
+.card-hint {
+  color: var(--muted);
   font-size: 11px;
 }
 

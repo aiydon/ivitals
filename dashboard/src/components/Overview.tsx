@@ -9,12 +9,12 @@ import {
 } from "../format";
 import { ASCII_LOGOS } from "../shared/asciiLogos";
 import { collectorErrorSummary } from "../shared/collectorError";
-import { estimateFlops, formatTflops } from "../shared/flops";
+import { estimateServerFlops, formatTflops } from "../shared/flops";
 import type { OverviewServer } from "../shared/types";
 
 const STATUS_LABEL: Record<OverviewServer["status"], string> = {
   online: "在线",
-  error: "采集异常",
+  error: "离线",
   stale: "数据过期",
   "no-data": "无数据",
   inventory: "未接入",
@@ -131,7 +131,7 @@ function NeofetchCard({
   inventory,
 }: {
   server: OverviewServer;
-  flops: ReturnType<typeof estimateFlops>;
+  flops: ReturnType<typeof estimateServerFlops>;
   inventory: boolean;
 }) {
   const host = server.hostMeta;
@@ -145,15 +145,18 @@ function NeofetchCard({
     : server.memoryGb
       ? `${server.memoryGb} GiB`
       : "—";
-  const gpuText = inventory
-    ? server.gpuModel
-      ? `${server.gpuCount ?? 0} × ${server.gpuModel}`
-      : "无 / 未知"
-    : server.gpus.length > 0
-      ? `${server.gpus.length} × ${server.gpus[0].name}`
-      : host?.gpuModels.length
-        ? `${host.gpuModels.length} × ${host.gpuModels[0]}`
-        : "无";
+  const gpuText =
+    inventory || server.gpu === null
+      ? server.gpuModel
+        ? `${server.gpuCount ?? 0} × ${server.gpuModel}`
+        : host?.gpuModels.length
+          ? `${host.gpuModels.length} × ${host.gpuModels[0]}`
+          : "无 / 未知"
+      : server.gpus.length > 0
+        ? `${server.gpus.length} × ${server.gpus[0].name}`
+        : host?.gpuModels.length
+          ? `${host.gpuModels.length} × ${host.gpuModels[0]}`
+          : "无";
   const cores =
     physical !== null || logical !== null
       ? [physical !== null ? `${physical}C` : null, logical !== null ? `${logical}T` : null]
@@ -222,18 +225,7 @@ export function OverviewPanel({
     server.status === "inventory" ||
     server.mode === "inventory" ||
     server.enabled === false;
-  const flops = estimateFlops({
-    cpuModel: host?.cpuModel ?? server.cpuModel ?? null,
-    cpuCores:
-      host?.physicalCores ??
-      server.cpuCores ??
-      (host?.coreCount ? Math.round(host.coreCount / 2) : null),
-    gpuModels: inventory
-      ? undefined
-      : (server.gpus.length ? server.gpus.map((gpu) => gpu.name) : []),
-    gpuModel: inventory ? (server.gpuModel ?? host?.gpuModels[0] ?? null) : null,
-    gpuCount: inventory ? (server.gpuCount ?? host?.gpuModels.length ?? 0) : undefined,
-  });
+  const flops = estimateServerFlops(server);
 
   if (inventory) {
     return (
@@ -250,6 +242,33 @@ export function OverviewPanel({
         <NeofetchCard server={server} flops={flops} inventory />
         {server.note && <div className="notice warn">{server.note}</div>}
         <pre className="summary-text" title={flops.basis}>{flops.basis}</pre>
+      </section>
+    );
+  }
+
+  const hasMetrics = server.lastSeenMs !== null;
+  const offlineMessage = server.lastError
+    ? `${collectorErrorSummary(server.lastError.kind)} · 采集器会自动重试`
+    : server.error ?? "尚未收到采集数据";
+  if (!hasMetrics) {
+    return (
+      <section className="panel">
+        <div className="section-head">
+          <div>
+            <h2>当前状态</h2>
+          </div>
+          <div className="section-status">
+            <Status status={server.status} />
+            <span className="section-meta mono">未连接</span>
+          </div>
+        </div>
+        <div
+          className="notice offline"
+          title={server.lastError?.message ?? server.error ?? undefined}
+        >
+          {offlineMessage}
+        </div>
+        <NeofetchCard server={server} flops={flops} inventory={false} />
       </section>
     );
   }
@@ -280,13 +299,13 @@ export function OverviewPanel({
         </div>
       </div>
 
-      {server.lastError ? (
-        <div className="notice error">
-          <strong>{collectorErrorSummary(server.lastError.kind)}</strong>
-          <p>{server.lastError.message || "采集器未返回详细信息"}</p>
+      {(server.lastError || server.error) && (
+        <div
+          className="notice offline"
+          title={server.lastError?.message ?? server.error ?? undefined}
+        >
+          {offlineMessage}
         </div>
-      ) : (
-        server.error && <div className="notice error">{server.error}</div>
       )}
 
       <NeofetchCard server={server} flops={flops} inventory={false} />
