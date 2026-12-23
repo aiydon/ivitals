@@ -51,13 +51,41 @@ fs_space = true            # per-mount capacity/usage (statvfs / df)
 
 [[servers]]
 alias = "sustech"          # unique, used in file names
-mode = "remote"            # remote | local
+mode = "remote"            # remote | local | inventory
 ssh_host = "10.16.122.147" # required for remote (ssh config alias ok)
 ssh_user = "monitor"       # required for remote
 ssh_port = 7105            # optional; defaults to ssh config Port, else 22
 connect_timeout_secs = 5
 exec_timeout_secs = 15
+# Optional metadata for the dashboard inventory (ignored by the collector):
+enabled = true             # false = listed but not collected
+os = "linux"               # linux | windows
+location = "数学系 M-B1001 机房"
+rack = "机柜1"
+category = "GPU 服务器"
+asset_id = "S2405022"
+management_ip = "10.16.110.73"
+cpu_model = "AMD EPYC 9654 96-Core Processor"
+cpu_cores = 192            # physical cores, for FLOPS estimate
+memory_gb = 1536
+gpu_model = "NVIDIA L20"
+gpu_count = 2
+power_w = 1500
+note = "free-form note"
 ```
+
+`mode = "inventory"` entries (Windows RDP-only hosts, or hosts still waiting for
+SSH credentials) are listed by the dashboard but never touched by the
+collector. Windows hosts cannot run the embedded bash collector; after a
+reinstall to Debian/Ubuntu and installing the SSH key, flip the entry to
+`mode = "remote"` + `enabled = true`. Hardware is always read from the live
+host/GPU records, so a repaired or removed GPU (or an OS reinstall) is
+reflected automatically; `host.jsonl` is re-probed every 10 minutes.
+
+SSH keys: ivitals uses `ssh-agent` + `~/.ssh/id_ed25519`, ..., or an explicit
+`ssh_key`. Keep passwords out of `config.toml`; add the public key to the
+target's `~/.ssh/authorized_keys` (Linux) or
+`C:\ProgramData\ssh\administrators_authorized_keys` (Windows OpenSSH).
 
 `ssh_host` may be a literal host or an alias from `~/.ssh/config`:
 ivitals resolves `HostName`, `Port`, and `IdentityFile` from the first
@@ -90,9 +118,12 @@ data/
 - One directory per UTC day (`YYYY-MM-DD`); files are
   `{alias}-{metrics|processes|host}.jsonl`. Nothing is ever written at
   the root of `data/`.
-- `*-host.jsonl` holds one identity record per run and per UTC day:
-  hostname, OS, kernel, arch, CPU model, core count, memory total, boot
-  time and GPU model names.
+- `*-host.jsonl` holds one identity record at startup and refreshed every
+  10 minutes (UTC-day partitioned): hostname, OS, kernel, arch, CPU model,
+  logical core count, physical core count, memory total, boot time and GPU
+  model names. Re-probing detects a repaired/removed GPU or a reinstalled OS;
+  a GPU count change also shows up immediately in the per-tick `gpu.gpus`
+  array and the dashboard always renders the latest list.
 - The writer is a single thread; it rolls to a new directory at the UTC
   midnight crossing (derived from each record's `ts_ms`) and flushes
   every 30 s or 200 records.
