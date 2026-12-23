@@ -49,10 +49,12 @@ const HOST = process.env.HOST ?? "0.0.0.0";
 const PROD = process.env.NODE_ENV === "production";
 const DIST = resolve(import.meta.dir, "../dist");
 const DAY_MS = 86_400_000;
-const MAX_RANGE_DAYS = 31;
-const MAX_SCAN_BYTES = 1 << 30; // 1 GiB per series request
-const MAX_SCAN_LINES = 3_000_000;
-const SCAN_TIMEOUT_MS = 60_000;
+// The UI's "全部" may span the full retention window (and a little more
+// while old data is still on disk). Large ranges are streamed in a worker;
+// we bound total bytes/lines/time rather than an arbitrary calendar cap.
+const MAX_SCAN_BYTES = 16 * (1 << 30); // 16 GiB per scan request
+const MAX_SCAN_LINES = 5_000_000;
+const SCAN_TIMEOUT_MS = 180_000;
 
 class HttpError extends Error {
   constructor(
@@ -146,6 +148,20 @@ async function buildMeta(url: URL): Promise<MetaResponse> {
     mode: s.mode,
     host: s.host,
     configured: true,
+    enabled: s.enabled,
+    os: s.os,
+    location: s.location,
+    category: s.category,
+    rack: s.rack,
+    assetId: s.assetId,
+    managementIp: s.managementIp,
+    note: s.note,
+    cpuModel: s.cpuModel,
+    cpuCores: s.cpuCores,
+    memoryGb: s.memoryGb,
+    gpuModel: s.gpuModel,
+    gpuCount: s.gpuCount,
+    powerW: s.powerW,
   }));
   for (const alias of discovered) {
     if (byAlias.has(alias)) continue;
@@ -275,6 +291,7 @@ function parseHostMeta(value: unknown): HostMeta | null {
     arch: typeof host.arch === "string" ? host.arch : null,
     cpuModel,
     coreCount,
+    physicalCores: finite(host.physical_cores),
     memTotalBytes,
     bootTimeMs: finite(host.boot_time_ms),
     uptimeSecs: finite(host.uptime_secs),
@@ -385,20 +402,51 @@ async function buildOverview(): Promise<OverviewResponse> {
     mode: string;
     host?: string;
     configured: boolean;
+    enabled: boolean;
+    meta: Record<string, unknown>;
   }
   const configured: Target[] = cfg.servers.map((s) => ({
     alias: s.alias,
     mode: s.mode,
     host: s.host,
     configured: true,
+    enabled: s.enabled,
+    meta: {
+      os: s.os,
+      location: s.location,
+      category: s.category,
+      rack: s.rack,
+      assetId: s.assetId,
+      managementIp: s.managementIp,
+      note: s.note,
+      cpuModel: s.cpuModel,
+      cpuCores: s.cpuCores,
+      memoryGb: s.memoryGb,
+      gpuModel: s.gpuModel,
+      gpuCount: s.gpuCount,
+      powerW: s.powerW,
+    },
   }));
   const known = new Set(configured.map((s) => s.alias));
   const targets: Target[] = configured.length
     ? configured
-    : discovered.map((alias) => ({ alias, mode: "unknown", configured: false }));
+    : discovered.map((alias) => ({
+        alias,
+        mode: "unknown",
+        configured: false,
+        enabled: true,
+        meta: {},
+      }));
   for (const alias of discovered) {
     if (!known.has(alias)) {
-      targets.push({ alias, mode: "unknown", host: undefined, configured: false });
+      targets.push({
+        alias,
+        mode: "unknown",
+        host: undefined,
+        configured: false,
+        enabled: true,
+        meta: {},
+      });
     }
   }
 
@@ -407,14 +455,17 @@ async function buildOverview(): Promise<OverviewResponse> {
   const servers: OverviewServer[] = [];
 
   for (const target of targets) {
+    const isInventory = target.mode === "inventory" || !target.enabled;
     const host = await readLatestHost(target.alias, dates);
     const latest = await readLatestMetrics(target.alias, dates);
+    const baseMeta = (target.meta ?? {}) as Record<string, unknown>;
     if (!latest) {
       servers.push({
         alias: target.alias,
         mode: target.mode,
         host: target.host,
-        status: "no-data",
+        ...baseMeta,
+        status: isInventory ? "inventory" : "no-data",
         lastSeenMs: null,
         lastFileMtimeMs: null,
         date: null,
@@ -437,8 +488,8 @@ async function buildOverview(): Promise<OverviewResponse> {
         diskWriteBytesPerSec: null,
         diskUtilPercent: null,
         hostMeta: host,
-        error: "没有找到可解析的 metrics 记录",
-      });
+        error: isInventory ? undefined : "没有找到可解析的 metrics 记录",
+      } as OverviewServer);
       continue;
     }
     const age = Math.max(0, now - latest.tsMs);
@@ -446,7 +497,8 @@ async function buildOverview(): Promise<OverviewResponse> {
       alias: target.alias,
       mode: target.mode,
       host: target.host,
-      status: age <= staleAfterMs ? "online" : "stale",
+      ...baseMeta,
+      status: isInventory ? "inventory" : age <= staleAfterMs ? "online" : "stale",
       lastSeenMs: latest.tsMs,
       lastFileMtimeMs: latest.mtimeMs,
       date: latest.date,
@@ -646,9 +698,6 @@ async function buildSeries(url: URL): Promise<SeriesResponse> {
   }
   const span = daysBetween(from, to);
   if (span < 0) throw new HttpError(400, "from 不能晚于 to");
-  if (span >= MAX_RANGE_DAYS) {
-    throw new HttpError(400, `单次最多查询 ${MAX_RANGE_DAYS} 个日历日`);
-  }
   const maxPoints = intParam(url.searchParams.get("maxPoints"), 1200, 100, 4000, "maxPoints");
 
   const utcFiles = utcDatesCovering(from, to, tzOffset);
@@ -707,6 +756,7 @@ async function buildSeries(url: URL): Promise<SeriesResponse> {
     coveragePercent: result.coveragePercent,
     gaps: result.gaps,
     largestGapSecs: result.largestGapSecs,
+    lastSampleMs: result.lastSampleMs,
   };
 }
 
@@ -837,9 +887,6 @@ async function buildCores(url: URL): Promise<CoresResponse> {
   }
   const span = daysBetween(from, to);
   if (span < 0) throw new HttpError(400, "from 不能晚于 to");
-  if (span >= MAX_RANGE_DAYS) {
-    throw new HttpError(400, `单次最多查询 ${MAX_RANGE_DAYS} 个日历日`);
-  }
   const maxFrames = intParam(url.searchParams.get("maxFrames"), 240, 40, 800, "maxFrames");
   const utcFiles = utcDatesCovering(from, to, tzOffset);
   const files = utcFiles.map((date) => ({
@@ -916,21 +963,56 @@ async function serveDist(pathname: string): Promise<Response> {
   });
 }
 
+// Read-only guard: the dashboard never writes data and never talks to the
+// monitored hosts. Only GET/HEAD are accepted; optional HTTP Basic auth is
+// enabled when IVITALS_AUTH_USER and IVITALS_AUTH_PASS are both set.
+function checkAccess(req: Request): Response | null {
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    return new Response("read-only dashboard: only GET/HEAD are allowed", {
+      status: 405,
+      headers: { allow: "GET, HEAD", "content-type": "text/plain; charset=utf-8" },
+    });
+  }
+  const user = process.env.IVITALS_AUTH_USER ?? "";
+  const pass = process.env.IVITALS_AUTH_PASS ?? "";
+  if (user || pass) {
+    const expected = `Basic ${btoa(`${user}:${pass}`)}`;
+    if (req.headers.get("authorization") !== expected) {
+      return new Response("Authentication required", {
+        status: 401,
+        headers: {
+          "www-authenticate": 'Basic realm="ivitals", charset="UTF-8"',
+          "content-type": "text/plain; charset=utf-8",
+        },
+      });
+    }
+  }
+  return null;
+}
+
+function guarded(
+  handler: (req: Request) => Promise<Response> | Response,
+): (req: Request) => Promise<Response> | Response {
+  return (req) => checkAccess(req) ?? handler(req);
+}
+
 const apiRoutes = {
-  "/api/meta": (req: Request) => guard(() => buildMeta(new URL(req.url))),
-  "/api/overview": () => guard(buildOverview),
-  "/api/series": (req: Request) => guard(() => buildSeries(new URL(req.url))),
-  "/api/cores": (req: Request) => guard(() => buildCores(new URL(req.url))),
-  "/api/processes": (req: Request) => guard(() => buildProcesses(new URL(req.url))),
+  "/api/meta": guarded((req: Request) => guard(() => buildMeta(new URL(req.url)))),
+  "/api/overview": guarded(() => guard(buildOverview)),
+  "/api/series": guarded((req: Request) => guard(() => buildSeries(new URL(req.url)))),
+  "/api/cores": guarded((req: Request) => guard(() => buildCores(new URL(req.url)))),
+  "/api/processes": guarded((req: Request) => guard(() => buildProcesses(new URL(req.url)))),
 };
 
 const server = Bun.serve({
   port: PORT,
   hostname: HOST,
   routes: PROD
-    ? { ...apiRoutes, "/": () => serveDist("/") }
+    ? { ...apiRoutes, "/": guarded(() => serveDist("/")) }
     : { ...apiRoutes, "/": index },
   async fetch(req) {
+    const denied = checkAccess(req);
+    if (denied) return denied;
     const url = new URL(req.url);
     if (url.pathname.startsWith("/api/")) return json({ error: "API 路径不存在" }, 404);
     if (PROD) return serveDist(url.pathname);
@@ -950,7 +1032,11 @@ if (server.hostname === "0.0.0.0" || server.hostname === "::") {
       }
     }
   }
-  console.log("  note:    no authentication; expose only on a trusted network");
+  console.log(
+    process.env.IVITALS_AUTH_USER || process.env.IVITALS_AUTH_PASS
+      ? "  auth:    HTTP Basic auth enabled (read-only)"
+      : "  note:    no authentication; expose only on a trusted network (set IVITALS_AUTH_USER/PASS to enable Basic auth)",
+  );
 }
 console.log(`  project: ${PROJECT_ROOT}`);
 console.log(`  config:  ${CONFIG_PATH}`);

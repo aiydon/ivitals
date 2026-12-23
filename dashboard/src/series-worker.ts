@@ -121,6 +121,7 @@ async function scanFile(
     malformed: number;
     scanErrors: string[];
     stop: boolean;
+    lastSampleMs: number | null;
   },
   meta: ScanMeta,
 ): Promise<boolean> {
@@ -148,6 +149,9 @@ async function scanFile(
       }
       const ts = num(obj.ts_ms);
       if (ts === null || ts < req.fromMs || ts >= req.toMs) continue;
+      if (counters.lastSampleMs === null || ts > counters.lastSampleMs) {
+        counters.lastSampleMs = ts;
+      }
 
       const cpuRoot = (obj.cpu ?? {}) as Record<string, unknown>;
       const memRoot = (obj.memory ?? {}) as Record<string, unknown>;
@@ -437,6 +441,7 @@ async function run(req: SeriesRequest): Promise<SeriesWorkerResult> {
     malformed: 0,
     scanErrors: [] as string[],
     stop: false,
+    lastSampleMs: null,
   };
   const meta: ScanMeta = { latestGpus: [], gpuCount: 0 };
   const missingDates: string[] = [];
@@ -529,6 +534,7 @@ async function run(req: SeriesRequest): Promise<SeriesWorkerResult> {
     latestGpus: meta.latestGpus,
     gpuTracks: buildGpuTracks(filtered, buckets),
     ...coverageInfo,
+    lastSampleMs: counters.lastSampleMs,
   };
 }
 

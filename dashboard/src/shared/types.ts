@@ -2,7 +2,24 @@
 
 export type GpuState = "absent" | "ok" | "error";
 
-export interface ServerInfo {
+export interface ServerMetaFields {
+  enabled?: boolean;
+  os?: string;
+  location?: string;
+  category?: string;
+  rack?: string;
+  assetId?: string;
+  managementIp?: string;
+  note?: string;
+  cpuModel?: string;
+  cpuCores?: number;
+  memoryGb?: number;
+  gpuModel?: string;
+  gpuCount?: number;
+  powerW?: number;
+}
+
+export interface ServerInfo extends ServerMetaFields {
   alias: string;
   mode: string;
   host?: string;
@@ -55,17 +72,18 @@ export interface HostMeta {
   arch: string | null;
   cpuModel: string | null;
   coreCount: number | null;
+  physicalCores: number | null;
   memTotalBytes: number | null;
   bootTimeMs: number | null;
   uptimeSecs: number | null;
   gpuModels: string[];
 }
 
-export interface OverviewServer {
+export interface OverviewServer extends ServerMetaFields {
   alias: string;
   mode: string;
   host?: string;
-  status: "online" | "stale" | "no-data";
+  status: "online" | "stale" | "no-data" | "inventory";
   lastSeenMs: number | null;
   lastFileMtimeMs: number | null;
   date: string | null;
@@ -162,6 +180,8 @@ export interface SeriesResponse {
   coveragePercent: number;
   gaps: DataGap[];
   largestGapSecs: number;
+  /** Timestamp (ms) of the latest metrics sample inside the requested range. */
+  lastSampleMs: number | null;
 }
 
 export interface CoreFrame {

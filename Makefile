@@ -21,7 +21,7 @@ start:
 
 # Detached production server that survives the launching terminal.
 start-bg: build
-	@cd $(DASHBOARD) && setsid nohup bun src/server.ts > ivitals.log 2>&1 & echo $$! > $(DASHBOARD)/ivitals.pid
+	@cd $(DASHBOARD) && setsid nohup env NODE_ENV=production bun src/server.ts > ivitals.log 2>&1 & echo $$! > $(DASHBOARD)/ivitals.pid
 	@sleep 1
 	@echo "dashboard started (pid $$(cat $(DASHBOARD)/ivitals.pid)); log: $(DASHBOARD)/ivitals.log"
 

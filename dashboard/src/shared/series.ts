@@ -31,6 +31,7 @@ export interface SeriesWorkerResult {
   coveragePercent: number;
   gaps: DataGap[];
   largestGapSecs: number;
+  lastSampleMs: number | null;
 }
 
 export type SeriesWorkerMessage =

@@ -957,7 +957,13 @@ export function SeriesPanel({
               {formatDuration(Math.max(...gaps.map((gap) => gap.seconds)) * 1000)}
             </span>
           )}
-          {data.gpuCount > 0 && <span>{data.gpuCount} GPU</span>}
+          {data.gpuCount > 0 && (
+            <span>
+              {data.latestGpus.length > 0
+                ? `${data.latestGpus.length} GPU（范围峰值 ${data.gpuCount}）`
+                : `GPU 曾出现 ${data.gpuCount} 张`}
+            </span>
+          )}
           {(() => {
             const peak = data.points.reduce(
               (max, point) =>

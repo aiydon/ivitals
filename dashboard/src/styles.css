@@ -1614,7 +1614,7 @@ tbody tr:hover {
 
 .kpi-strip {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
   gap: 1px;
   margin-bottom: 18px;
   border: 1px solid var(--border);
@@ -1959,5 +1959,213 @@ tbody tr:hover {
   .page-footer {
     flex-direction: column;
     gap: 4px;
+  }
+}
+
+/* ---------- server cards (overview inventory + live hosts) ---------- */
+
+.status.inventory {
+  color: var(--muted);
+}
+
+.status-dot.inventory,
+.status.inventory .status-dot {
+  background: var(--muted);
+}
+
+.view-toggle {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.server-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.server-cards.is-scanning .server-card:not(.inventory) {
+  opacity: 0.6;
+}
+
+.server-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  height: auto;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--fg);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s var(--ease), background 0.15s var(--ease),
+    transform 0.15s var(--ease);
+}
+
+.server-card:hover {
+  border-color: var(--border-strong);
+  background: var(--raised);
+  transform: translateY(-1px);
+}
+
+.server-card.inventory {
+  background: var(--raised);
+  border-style: dashed;
+}
+
+.card-head {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.card-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.card-title strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+}
+
+.card-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.card-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.card-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.card-metric-label {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.card-metric strong {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 18px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.card-metric .sparkline {
+  height: 24px;
+  width: 100%;
+}
+
+.card-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 10px;
+  color: var(--secondary);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.card-stats b {
+  margin-right: 4px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.card-disk-io {
+  margin-left: 3px;
+  white-space: nowrap;
+}
+
+.card-inventory {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--secondary);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.card-inv-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 10px;
+}
+
+.card-inv-grid span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-inv-grid b {
+  margin-right: 4px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.card-note {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.card-error {
+  color: var(--err);
+  font-size: 11px;
+}
+
+.card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.card-flops {
+  color: var(--secondary);
+  font-size: 11px;
+}
+
+.card-flops strong {
+  color: var(--accent);
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-weight: 500;
+}
+
+@media (max-width: 760px) {
+  .server-cards {
+    grid-template-columns: 1fr;
   }
 }

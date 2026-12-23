@@ -7,12 +7,14 @@ import {
   formatTime,
   relativeTime,
 } from "../format";
+import { estimateFlops, formatTflops } from "../shared/flops";
 import type { OverviewServer } from "../shared/types";
 
 const STATUS_LABEL: Record<OverviewServer["status"], string> = {
   online: "在线",
   stale: "数据过期",
   "no-data": "无数据",
+  inventory: "未接入",
 };
 
 function Status({ status }: { status: OverviewServer["status"] }) {
@@ -74,6 +76,85 @@ export function OverviewPanel({
 
   const host = server.hostMeta;
   const now = Date.now();
+  const inventory =
+    server.status === "inventory" ||
+    server.mode === "inventory" ||
+    server.enabled === false;
+  const flops = estimateFlops({
+    cpuModel: host?.cpuModel ?? server.cpuModel ?? null,
+    cpuCores:
+      host?.physicalCores ??
+      server.cpuCores ??
+      (host?.coreCount ? Math.round(host.coreCount / 2) : null),
+    gpuModels: inventory
+      ? undefined
+      : (server.gpus.length ? server.gpus.map((gpu) => gpu.name) : []),
+    gpuModel: inventory ? (server.gpuModel ?? host?.gpuModels[0] ?? null) : null,
+    gpuCount: inventory ? (server.gpuCount ?? host?.gpuModels.length ?? 0) : undefined,
+  });
+
+  if (inventory) {
+    return (
+      <section className="panel">
+        <div className="section-head">
+          <div>
+            <h2>清单信息</h2>
+            <p className="section-sub">
+              {[server.location, server.rack, server.category].filter(Boolean).join(" · ") ||
+                server.mode}
+            </p>
+          </div>
+          <div className="section-status">
+            <Status status={server.status} />
+            <span className="section-meta mono">未接入采集</span>
+          </div>
+        </div>
+        <div className="host-stats">
+          <Stat
+            label="算力估算"
+            value={formatTflops(flops.totalTflops)}
+            note="FP32 理论峰值"
+          />
+          <Stat
+            label="CPU"
+            value={
+              host?.physicalCores ?? server.cpuCores
+                ? `${host?.physicalCores ?? server.cpuCores} 核`
+                : "—"
+            }
+            note={host?.cpuModel ?? server.cpuModel ?? "—"}
+          />
+          <Stat
+            label="内存"
+            value={server.memoryGb ? `${server.memoryGb} GiB` : formatBytes(host?.memTotalBytes ?? null)}
+            note="清单值"
+          />
+          <Stat
+            label="GPU"
+            value={
+              server.gpuModel
+                ? `${server.gpuCount ?? host?.gpuModels.length ?? 0} × ${server.gpuModel}`
+                : host?.gpuModels.length
+                  ? `${host.gpuModels.length} 张`
+                  : "无 / 未知"
+            }
+            note="清单值"
+          />
+        </div>
+        <div className="host-facts">
+          <div><span>位置</span><strong>{[server.location, server.rack].filter(Boolean).join(" / ") || "—"}</strong></div>
+          <div><span>系统</span><strong>{server.os ?? host?.os ?? "—"}</strong></div>
+          <div><span>资产编号</span><strong>{server.assetId ?? "—"}</strong></div>
+          <div><span>管理 IP</span><strong>{server.managementIp ?? "—"}</strong></div>
+          <div><span>业务 IP</span><strong>{server.host ?? "—"}</strong></div>
+          <div><span>功耗</span><strong>{server.powerW ? `${server.powerW} W` : "—"}</strong></div>
+        </div>
+        {server.note && <div className="notice warn">{server.note}</div>}
+        <pre className="summary-text" title={flops.basis}>{flops.basis}</pre>
+      </section>
+    );
+  }
+
   const gpuUtil = server.gpus.reduce((max, gpu) => Math.max(max, gpu.utilPercent), 0);
   const gpuText =
     server.gpu?.state === "ok"
@@ -141,8 +222,10 @@ export function OverviewPanel({
       </div>
 
       <div className="host-facts">
-        <div><span>CPU</span><strong>{host?.cpuModel ?? "—"}</strong></div>
+        <div><span>CPU</span><strong>{host?.cpuModel ?? server.cpuModel ?? "—"}</strong></div>
         <div><span>内存</span><strong>{formatBytes(host?.memTotalBytes ?? null)}</strong></div>
+        <div><span>算力估算</span><strong title={flops.basis}>{formatTflops(flops.totalTflops)} (FP32)</strong></div>
+        <div><span>位置</span><strong>{[server.location, server.rack].filter(Boolean).join(" / ") || "—"}</strong></div>
         <div><span>架构</span><strong>{host?.arch ?? "—"}</strong></div>
         <div><span>启动</span><strong>{formatDateTime(host?.bootTimeMs ?? null)}</strong></div>
       </div>

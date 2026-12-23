@@ -182,13 +182,17 @@ export function App() {
     }));
 
   const selectedServer = overview?.servers.find((server) => server.alias === selected) ?? null;
+  const selectedInventory =
+    selectedServer?.status === "inventory" ||
+    selectedServer?.mode === "inventory" ||
+    selectedServer?.enabled === false;
   const hostMeta = selectedServer?.hostMeta ?? null;
   const generated = overview?.generatedAt ?? meta.generatedAt;
   const isFleet = route.view === "fleet";
 
-  const title = isFleet ? "集群总览" : (selectedServer?.alias ?? "主机");
+  const title = isFleet ? "服务器总览" : (selectedServer?.alias ?? "主机");
   const lede = isFleet
-    ? `${hostRows.length} 台主机 · 历史聚合`
+    ? `${hostRows.length} 台在册 · 历史聚合与算力清单`
     : selectedServer
       ? [
           hostMeta?.hostname,
@@ -216,7 +220,7 @@ export function App() {
           </span>
           <span>
             <span className="wordmark">ivitals</span>
-            <span className="brand-sub">Fleet telemetry</span>
+            <span className="brand-sub">Server telemetry</span>
           </span>
         </a>
 
@@ -233,7 +237,7 @@ export function App() {
         </nav>
 
         <div className="side-block">
-          <div className="side-label">选择主机</div>
+          <div className="side-label">主机（{hostRows.length}）</div>
           <div className="host-list">
             {hostRows.map((host) => (
               <button
@@ -312,7 +316,7 @@ export function App() {
           </div>
         </header>
 
-        {!isFleet && (
+        {!isFleet && !selectedInventory && (
           <div className="host-tabs" role="tablist" aria-label="主机视图">
             {HOST_TABS.map((tab) => {
               const Icon =
@@ -373,20 +377,20 @@ export function App() {
           />
         )}
 
-        {!isFleet && route.tab === "overview" && (
+        {!isFleet && (selectedInventory || route.tab === "overview") && (
           <OverviewPanel
             server={selectedServer}
             loading={!overview && !overviewError}
             error={null}
           />
         )}
-        {!isFleet && route.tab === "telemetry" && (
+        {!isFleet && !selectedInventory && route.tab === "telemetry" && (
           <SeriesPanel meta={meta} server={selected} reloadToken={nonce} />
         )}
-        {!isFleet && route.tab === "cores" && (
+        {!isFleet && !selectedInventory && route.tab === "cores" && (
           <CorePanel meta={meta} server={selected} reloadToken={nonce} />
         )}
-        {!isFleet && route.tab === "processes" && (
+        {!isFleet && !selectedInventory && route.tab === "processes" && (
           <ProcessPanel meta={meta} server={selected} reloadToken={nonce} />
         )}
 
