@@ -87,12 +87,7 @@ impl Scheduler {
         Self {
             tick_period,
             process_interval: Duration::from_secs(cfg.global.process_interval_secs),
-            servers: cfg
-                .servers
-                .iter()
-                .filter(|s| s.enabled && s.mode.is_monitored())
-                .cloned()
-                .collect(),
+            servers: cfg.servers.clone(),
             collectors,
             tx,
         }

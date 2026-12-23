@@ -1,7 +1,7 @@
 //! Windows collector over WinRM (NTLM), executed by a bundled Python helper
 //! using pywinrm. Powershell gathers metrics/processes/host info and emits
 //! JSON matching the ivitals schema; the password lives in a local file
-//! referenced by `winrm_password_file` (never in config.toml or argv).
+//! referenced by `password_file` (never in config.toml or argv).
 
 use std::collections::BTreeMap;
 use std::io::Write;

@@ -17,11 +17,7 @@ use ivitals::scheduler::Scheduler;
 fn main() -> anyhow::Result<()> {
     let cfg = Config::load()?;
     init_logger(&cfg.global.log_level);
-    let monitored: Vec<&ivitals::config::Server> = cfg
-        .servers
-        .iter()
-        .filter(|s| s.enabled && s.mode.is_monitored())
-        .collect();
+    let monitored: Vec<&ivitals::config::Server> = cfg.servers.iter().collect();
     log::info!(
         "ivitals starting: {} monitored servers ({:?}) of {} configured, interval={}s process_interval={}s data_dir={}",
         monitored.len(),
@@ -60,11 +56,7 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
 
     let mut collectors: HashMap<String, Box<dyn Collector>> = HashMap::new();
     let extras_flags = ivitals::collector::extras::Flags::from_config(&cfg.extras);
-    for server in cfg
-        .servers
-        .iter()
-        .filter(|s| s.enabled && s.mode.is_monitored())
-    {
+    for server in &cfg.servers {
         match server.mode {
             Mode::Local => {
                 collectors.insert(
@@ -77,17 +69,17 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
                 );
             }
             Mode::Remote => {
-                let host = server.ssh_host.clone().unwrap_or_default();
-                let user = server.ssh_user.clone().unwrap_or_default();
+                let host = server.host.clone().unwrap_or_default();
+                let user = server.user.clone().unwrap_or_default();
                 collectors.insert(
                     server.alias.clone(),
                     Box::new(RemoteCollector::new(
                         &server.alias,
                         &host,
                         &user,
-                        server.ssh_key.clone(),
-                        server.ssh_password_file.clone(),
-                        server.ssh_port,
+                        server.key_file.clone(),
+                        server.password_file.clone(),
+                        server.port,
                         server.connect_timeout_secs,
                         server.exec_timeout_secs,
                         cfg.global.top_n_processes,
@@ -96,9 +88,9 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
                 );
             }
             Mode::WinRm => {
-                let host = server.ssh_host.clone().unwrap_or_default();
-                let user = server.winrm_user.clone().unwrap_or_default();
-                let password_file = server.winrm_password_file.clone().unwrap_or_default();
+                let host = server.host.clone().unwrap_or_default();
+                let user = server.user.clone().unwrap_or_default();
+                let password_file = server.password_file.clone().unwrap_or_default();
                 let python = cfg
                     .global
                     .winrm_python
@@ -109,16 +101,15 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
                     Box::new(WinRmCollector::new(
                         &server.alias,
                         &host,
-                        server.winrm_port.unwrap_or(5985),
+                        server.port.unwrap_or(5985),
                         &user,
                         &password_file,
                         &python,
-                        server.winrm_timeout_secs.unwrap_or(45),
+                        server.exec_timeout_secs,
                         cfg.global.top_n_processes,
                     )),
                 );
             }
-            Mode::Inventory => {}
         }
     }
 

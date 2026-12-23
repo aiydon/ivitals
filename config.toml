@@ -1,17 +1,15 @@
-# ivitals configuration. Zero CLI args: this file is the only input.
+# ivitals configuration. Comment out a [[servers]] block to stop monitoring it.
 #
-# Metadata fields (location, rack, os, cpu_model, gpu_model, ...) are used by
-# the read-only dashboard inventory and ignored by the collector.
+# Connection schema:
+#   mode = "local"   -> this machine (no host/port/user needed)
+#   mode = "remote"  -> Linux/Unix over SSH
+#       host, user, port (default 22), key_file (optional),
+#       password_file (optional fallback after public-key auth)
+#   mode = "winrm"   -> Windows over WinRM/NTLM
+#       host, user, port (default 5985), password_file (required)
 #
-#   mode = "local"      collect on this machine
-#   mode = "remote"     collect over SSH (bash script embedded in ivitals)
-#   mode = "inventory"  listed in the inventory only; never collected
-#                       (Windows RDP-only hosts, or hosts still waiting for
-#                       SSH credentials). Flip to "remote" + enabled = true
-#                       once Linux/OpenSSH access is ready.
-#
-# SSH keys: ~/.ssh/id_ed25519 (configured on reachable Linux hosts in
-# 2026-12). Passwords from the source spreadsheets are never stored here.
+# Auth secrets are never stored here: point to local files instead.
+# Timeouts default to connect 5s / exec 15s; set them per server if needed.
 schema_version = 2
 
 [global]
@@ -20,7 +18,7 @@ process_interval_secs = 60
 top_n_processes = 50
 data_dir = "data"
 log_level = "info"
-# Python with pywinrm for Windows WinRM collection (make winrm-install)
+# Python interpreter with pywinrm installed (make winrm-install)
 winrm_python = ".winrm-venv/bin/python"
 
 [extras]
@@ -32,423 +30,211 @@ gpu_detail = "auto"
 slurm = "auto"
 fs_space = true
 
-# ============================================================================
-# Monitoring targets (Linux + local)
-# ============================================================================
 
-# 数学系 M-B1001 机房 / 机柜1 / GPU服务器
-# PowerEdge R7625, 2x EPYC 9654 96C, 1.5 TiB RAM, 2x L20, 1500W
-# 资产 S2405022, 管理 IP 10.16.110.73
 [[servers]]
 alias = "sustech"
 mode = "remote"
-ssh_host = "10.16.122.147"
-ssh_user = "iydon"
-connect_timeout_secs = 5
-exec_timeout_secs = 15
-os = "linux"
-location = "M-B1001 机房"
-rack = "机柜1"
-category = "GPU 服务器"
-asset_id = "S2405022"
-management_ip = "10.16.110.73"
-cpu_model = "AMD EPYC 9654 96-Core Processor"
-cpu_cores = 192
-memory_gb = 1536
-gpu_model = "NVIDIA L20"
-gpu_count = 2
-power_w = 1500
-note = "Ubuntu 22.04；2x L20"
+host = "10.16.122.147"
+user = "iydon"
+key_file = "~/.ssh/id_ed25519"
+note = "M-B1001 机房 · 机柜1"
 
-# 数学系 M-B1001 机房 / 机柜2 / GPU服务器
-# Rack Server-G448-H4, 2x EPYC 9575F 64C, 512 GiB, 2x RTX PRO 5000 72G
-# 资料记为 L20，实测 2026-12 已换为 RTX PRO 5000 72GB Blackwell
-# 管理 IP 10.16.106.72
+
 [[servers]]
 alias = "mb1001-r2-106-80"
 mode = "remote"
-ssh_host = "10.16.106.80"
-ssh_user = "amax"
-connect_timeout_secs = 5
-exec_timeout_secs = 15
-os = "linux"
-location = "M-B1001 机房"
-rack = "机柜2"
-category = "GPU 服务器"
-management_ip = "10.16.106.72"
-cpu_model = "AMD EPYC 9575F 64-Core Processor"
-cpu_cores = 128
-memory_gb = 512
-gpu_model = "NVIDIA RTX PRO 5000 72GB Blackwell"
-gpu_count = 2
-power_w = 1900
-note = "Ubuntu 20.04；实测 2x RTX PRO 5000 72G（资料旧值 L20）"
+host = "10.16.106.80"
+user = "amax"
+key_file = "~/.ssh/id_ed25519"
+note = "M-B1001 机房 · 机柜2"
 
-# 数学系 M-B1001 机房 / 机柜3 / GPU服务器
-# Rack Server-G448-H4, 2200W；资料未填 CPU/GPU
-# 实测 2x EPYC 9575F 64C + 2x RTX PRO 5000 72G
-# 管理 IP 10.16.103.78
+
 [[servers]]
 alias = "mb1001-r3-33-177"
 mode = "remote"
-ssh_host = "10.16.33.177"
-ssh_user = "amax"
-connect_timeout_secs = 5
-exec_timeout_secs = 15
-os = "linux"
-location = "M-B1001 机房"
-rack = "机柜3"
-category = "GPU 服务器"
-management_ip = "10.16.103.78"
-cpu_model = "AMD EPYC 9575F 64-Core Processor"
-cpu_cores = 128
-memory_gb = 512
-gpu_model = "NVIDIA RTX PRO 5000 72GB Blackwell"
-gpu_count = 2
-power_w = 2200
-note = "Ubuntu 20.04；实测配置按运行时采集为准"
+host = "10.16.33.177"
+user = "amax"
+key_file = "~/.ssh/id_ed25519"
+note = "M-B1001 机房 · 机柜3"
 
-# 检测中心 / Ubuntu 服务器
-# Intel Xeon Platinum 8268 2.9GHz x4 sockets (96C/192T), 2.0 TiB RAM
-# 4x NVIDIA TITAN V 12GB；管理 IP 172.18.18.66
-# 免密账号 cuishumo（无 sudo，进程详情部分受限）
+
 [[servers]]
 alias = "zdzx-18-24"
 mode = "remote"
-ssh_host = "172.18.18.24"
-ssh_user = "cuishumo"
-connect_timeout_secs = 5
-exec_timeout_secs = 15
-os = "linux"
-location = "检测中心"
-rack = "检测中心"
-category = "GPU 服务器"
-management_ip = "172.18.18.66"
-cpu_model = "Intel Xeon Platinum 8268 2.90GHz"
-cpu_cores = 96
-memory_gb = 2048
-gpu_model = "NVIDIA TITAN V"
-gpu_count = 4
-power_w = 2200
-note = "Ubuntu 20.04；4x TITAN V；免密账号 cuishumo"
+host = "172.18.18.24"
+user = "cuishumo"
+key_file = "~/.ssh/id_ed25519"
+note = "检测中心"
 
-# 外部节点（原有）
+
 [[servers]]
 alias = "sinotruk"
 mode = "remote"
-ssh_host = "frp.iydon.top"
-ssh_user = "sinotruk"
-ssh_port = 7105
-connect_timeout_secs = 5
-exec_timeout_secs = 15
-os = "linux"
-location = "外部 · frp"
-category = "计算节点"
-cpu_model = "Intel Core i7-6700 3.40GHz"
-cpu_cores = 4
-memory_gb = 8
-note = "原有节点；通过 frp.iydon.top:7105；Ubuntu 20.04"
+host = "frp.iydon.top"
+port = 7105
+user = "sinotruk"
+key_file = "~/.ssh/id_ed25519"
+note = "外部 · frp"
+
 
 [[servers]]
 alias = "valadu"
 mode = "remote"
-ssh_host = "10.25.179.122"
-ssh_user = "iydon"
-connect_timeout_secs = 5
-exec_timeout_secs = 15
-os = "linux"
-location = "10.25 网络"
-category = "工作站"
-cpu_model = "AMD Ryzen 7 5800H"
-cpu_cores = 8
-memory_gb = 16
-note = "AMD Ryzen 7 5800H，16 线程，无 NVIDIA GPU；Debian 13"
+host = "10.25.179.122"
+user = "iydon"
+key_file = "~/.ssh/id_ed25519"
+note = "10.25 网络"
+
 
 [[servers]]
 alias = "frp"
 mode = "remote"
-ssh_host = "frp.iydon.top"
-ssh_user = "root"
-connect_timeout_secs = 5
-exec_timeout_secs = 15
-os = "linux"
-location = "公网中转"
-category = "中转节点"
-cpu_model = "Intel Xeon Platinum"
-cpu_cores = 1
-memory_gb = 2
-note = "frp 中转 VPS；Debian 13"
+host = "frp.iydon.top"
+user = "root"
+key_file = "~/.ssh/id_ed25519"
+note = "公网中转"
+
 
 [[servers]]
 alias = "data"
 mode = "remote"
-ssh_host = "data.iydon.top"
-ssh_user = "data"
-connect_timeout_secs = 5
-exec_timeout_secs = 15
-os = "linux"
-location = "外部数据节点"
-category = "数据节点"
-cpu_model = "Intel Core i7-6700 3.40GHz"
-cpu_cores = 4
-memory_gb = 4
-note = "数据节点（非公网；低配，已做 SSH 会话复用）；Fedora 35"
+host = "data.iydon.top"
+user = "data"
+key_file = "~/.ssh/id_ed25519"
+note = "外部数据节点"
+
 
 [[servers]]
 alias = "local"
 mode = "local"
-os = "linux"
-location = "本地工作站"
-category = "工作站"
-cpu_model = "Intel Core i9-14900K"
-cpu_cores = 24
-memory_gb = 128
-gpu_model = "NVIDIA RTX 5070 Ti"
-gpu_count = 1
-note = "当前运行 ivitals 的主机（10.16.71.12）"
+note = "本地工作站"
 
-# ============================================================================
-# Inventory only (not collected): Windows / RDP-only / waiting for credentials
-# ============================================================================
 
-# 机柜1 / GPU服务器（Windows, R7625, 2x EPYC 9754 128C, 256GB, 2x L20, 1650W）
 [[servers]]
 alias = "mb1001-r1-22-228"
 mode = "winrm"
+host = "10.16.22.228"
+user = "Administrator"
+password_file = "~/.config/ivitals/winrm/mb1001-r1-22-228.pw"
+exec_timeout_secs = 60
 interval_secs = 15
-enabled = true
-ssh_host = "10.16.22.228"
-winrm_user = "Administrator"
-winrm_port = 5985
-winrm_password_file = "~/.config/ivitals/winrm/mb1001-r1-22-228.pw"
-winrm_timeout_secs = 60
-os = "windows"
-location = "M-B1001 机房"
-rack = "机柜1"
-category = "GPU 服务器"
-asset_id = "S2507044"
-management_ip = "10.16.123.181"
-cpu_model = "AMD EPYC 9754 128-Core Processor"
-cpu_cores = 256
-memory_gb = 256
-gpu_model = "NVIDIA L20"
-gpu_count = 2
-power_w = 1650
-note = "Windows"
+note = "M-B1001 机房 · 机柜1"
+
 
 [[servers]]
 alias = "mb1001-r1-26-126"
 mode = "winrm"
+host = "10.16.26.126"
+user = "Administrator"
+password_file = "~/.config/ivitals/winrm/mb1001-r1-26-126.pw"
+exec_timeout_secs = 60
 interval_secs = 15
-enabled = true
-ssh_host = "10.16.26.126"
-winrm_user = "Administrator"
-winrm_port = 5985
-winrm_password_file = "~/.config/ivitals/winrm/mb1001-r1-26-126.pw"
-os = "windows"
-location = "M-B1001 机房"
-rack = "机柜1"
-category = "GPU 服务器"
-asset_id = "S2507045"
-management_ip = "10.16.116.210"
-cpu_model = "AMD EPYC 9754 128-Core Processor"
-cpu_cores = 256
-memory_gb = 256
-gpu_model = "NVIDIA L20"
-gpu_count = 2
-power_w = 1650
-note = "Windows Server 2025"
+note = "M-B1001 机房 · 机柜1"
+
 
 [[servers]]
 alias = "mb1001-r1-123-225"
 mode = "winrm"
+host = "10.16.123.225"
+user = "Administrator"
+password_file = "~/.config/ivitals/winrm/mb1001-r1-123-225.pw"
+exec_timeout_secs = 60
 interval_secs = 15
-enabled = true
-ssh_host = "10.16.123.225"
-winrm_user = "Administrator"
-winrm_port = 5985
-winrm_password_file = "~/.config/ivitals/winrm/mb1001-r1-123-225.pw"
-os = "windows"
-location = "M-B1001 机房"
-rack = "机柜1"
-category = "CPU 服务器"
-asset_id = "S2405021"
-management_ip = "10.16.84.21"
-cpu_model = "AMD EPYC 9654 96-Core Processor"
-cpu_cores = 192
-memory_gb = 1536
-power_w = 1150
-note = "Windows"
+note = "M-B1001 机房 · 机柜1"
+
 
 [[servers]]
 alias = "mb1001-r1-123-191"
 mode = "winrm"
+host = "10.16.123.191"
+user = "Administrator"
+password_file = "~/.config/ivitals/winrm/mb1001-r1-123-191.pw"
+exec_timeout_secs = 60
 interval_secs = 15
-enabled = true
-ssh_host = "10.16.123.191"
-winrm_user = "Administrator"
-winrm_port = 5985
-winrm_password_file = "~/.config/ivitals/winrm/mb1001-r1-123-191.pw"
-os = "windows"
-location = "M-B1001 机房"
-rack = "机柜1"
-category = "CPU 服务器"
-asset_id = "S2405020"
-management_ip = "10.16.117.12"
-cpu_model = "AMD EPYC 9654 96-Core Processor"
-cpu_cores = 192
-memory_gb = 1536
-power_w = 1150
-note = "Windows"
+note = "M-B1001 机房 · 机柜1"
 
-# 机柜2 / GPU 服务器（Windows, G242-H4, 2x EPYC 9755, 512GB, 2x RTX PRO 5000 72G, 1950W）
+
 [[servers]]
 alias = "mb1001-r2-86-105"
 mode = "winrm"
+host = "10.16.86.105"
+user = "Administrator"
+password_file = "~/.config/ivitals/winrm/mb1001-r2-86-105.pw"
+exec_timeout_secs = 60
 interval_secs = 15
-enabled = true
-ssh_host = "10.16.86.105"
-winrm_user = "Administrator"
-winrm_port = 5985
-winrm_password_file = "~/.config/ivitals/winrm/mb1001-r2-86-105.pw"
-winrm_timeout_secs = 60
-os = "windows"
-location = "M-B1001 机房"
-rack = "机柜2"
-category = "GPU 服务器"
-management_ip = "10.16.100.5"
-cpu_model = "AMD EPYC 9755 128-Core Processor"
-cpu_cores = 256
-memory_gb = 512
-gpu_model = "NVIDIA RTX PRO 5000 72GB"
-gpu_count = 2
-power_w = 1950
-note = "Windows"
+note = "M-B1001 机房 · 机柜2"
+
 
 [[servers]]
 alias = "mb1001-r2-98-23"
 mode = "winrm"
+host = "10.16.98.23"
+user = "Administrator"
+password_file = "~/.config/ivitals/winrm/mb1001-r2-98-23.pw"
+exec_timeout_secs = 60
 interval_secs = 15
-enabled = true
-ssh_host = "10.16.98.23"
-winrm_user = "Administrator"
-winrm_port = 5985
-winrm_password_file = "~/.config/ivitals/winrm/mb1001-r2-98-23.pw"
-winrm_timeout_secs = 60
-os = "windows"
-location = "M-B1001 机房"
-rack = "机柜2"
-category = "GPU 服务器"
-management_ip = "10.16.113.89"
-cpu_model = "AMD EPYC 9755 128-Core Processor"
-cpu_cores = 256
-memory_gb = 512
-gpu_model = "NVIDIA RTX PRO 5000 72GB"
-gpu_count = 2
-power_w = 1950
-note = "Windows"
+note = "M-B1001 机房 · 机柜2"
+
 
 [[servers]]
 alias = "mb1001-r2-52-28"
 mode = "winrm"
+host = "10.16.52.28"
+user = "Administrator"
+password_file = "~/.config/ivitals/winrm/mb1001-r2-52-28.pw"
+exec_timeout_secs = 60
 interval_secs = 15
-enabled = true
-ssh_host = "10.16.52.28"
-winrm_user = "Administrator"
-winrm_port = 5985
-winrm_password_file = "~/.config/ivitals/winrm/mb1001-r2-52-28.pw"
-os = "windows"
-location = "M-B1001 机房"
-rack = "机柜2"
-category = "GPU 服务器"
-asset_id = "S2601474"
-management_ip = "10.16.61.80"
-cpu_model = "AMD EPYC 9755 128-Core Processor"
-cpu_cores = 256
-memory_gb = 512
-gpu_model = "NVIDIA RTX PRO 5000 72GB"
-gpu_count = 2
-power_w = 1950
-note = "Windows"
+note = "M-B1001 机房 · 机柜2"
 
-# 机柜2 / CPU 服务器（Windows, G242-H4, 2x EPYC 9755, 512GB, 1220W）
+
 [[servers]]
 alias = "mb1001-r2-99-248"
 mode = "winrm"
+host = "10.16.99.248"
+user = "Administrator"
+password_file = "~/.config/ivitals/winrm/mb1001-r2-99-248.pw"
+exec_timeout_secs = 60
 interval_secs = 15
-enabled = true
-ssh_host = "10.16.99.248"
-winrm_user = "Administrator"
-winrm_port = 5985
-winrm_password_file = "~/.config/ivitals/winrm/mb1001-r2-99-248.pw"
-os = "windows"
-location = "M-B1001 机房"
-rack = "机柜2"
-category = "CPU 服务器"
-management_ip = "10.16.99.63"
-cpu_model = "AMD EPYC 9755 128-Core Processor"
-cpu_cores = 256
-memory_gb = 512
-power_w = 1220
-note = "Windows"
+note = "M-B1001 机房 · 机柜2"
 
-# 机柜2 / A100 服务器（Supermicro 418G-Q20X12, 2x Xeon Platinum 8336C, 4x A100 40GB, 2765W）
+
 [[servers]]
 alias = "zdzx-18-26"
 mode = "winrm"
+host = "172.18.18.26"
+user = "Administrator"
+password_file = "~/.config/ivitals/winrm/zdzx-18-26.pw"
+exec_timeout_secs = 60
 interval_secs = 15
-enabled = true
-ssh_host = "172.18.18.26"
-winrm_user = "Administrator"
-winrm_port = 5985
-winrm_password_file = "~/.config/ivitals/winrm/zdzx-18-26.pw"
-winrm_timeout_secs = 60
-os = "windows"
-location = "检测中心"
-rack = "检测中心"
-category = "服务器"
-management_ip = "172.18.18.65"
-note = "Windows Server 2019"
+note = "检测中心"
 
-# 检测中心 / 李景治老师服务器
+
 [[servers]]
 alias = "ljz-172-18-4-47"
 mode = "winrm"
+host = "172.18.4.47"
+user = "Administrator"
+password_file = "~/.config/ivitals/winrm/ljz-172-18-4-47.pw"
+exec_timeout_secs = 60
 interval_secs = 15
-enabled = true
-ssh_host = "172.18.4.47"
-winrm_user = "Administrator"
-winrm_port = 5985
-winrm_password_file = "~/.config/ivitals/winrm/ljz-172-18-4-47.pw"
-winrm_timeout_secs = 60
-os = "windows"
-location = "检测中心"
-rack = "李景治老师"
-category = "服务器"
-note = "Windows Server 2012 R2"
+note = "检测中心 · 李景治老师"
+
 
 [[servers]]
 alias = "ljz-172-18-4-46"
 mode = "remote"
-enabled = true
-ssh_host = "172.18.4.46"
-ssh_user = "root"
-ssh_password_file = "~/.config/ivitals/ssh/ljz-172-18-4-46.pw"
-os = "linux"
-location = "检测中心"
-rack = "李景治老师"
-category = "服务器"
-note = "CentOS"
+host = "172.18.4.46"
+user = "root"
+key_file = "~/.ssh/id_ed25519"
+password_file = "~/.config/ivitals/ssh/ljz-172-18-4-46.pw"
+note = "检测中心 · 李景治老师"
+
 
 [[servers]]
 alias = "ljz-172-18-6-17"
 mode = "remote"
-enabled = true
-ssh_host = "172.18.6.17"
-ssh_user = "root"
-ssh_password_file = "~/.config/ivitals/ssh/ljz-172-18-6-17.pw"
-os = "linux"
-location = "检测中心"
-rack = "李景治老师"
-category = "服务器"
-note = "CentOS"
+host = "172.18.6.17"
+user = "root"
+key_file = "~/.ssh/id_ed25519"
+password_file = "~/.config/ivitals/ssh/ljz-172-18-6-17.pw"
+note = "检测中心 · 李景治老师"

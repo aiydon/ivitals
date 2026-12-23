@@ -11,7 +11,7 @@
 //!   rate-limited);
 //! - invalid JSON on stdout    -> Err, tick skipped;
 //! - auth prefers ssh-agent/public keys, with an optional password-file
-//!   fallback (`ssh_password_file`); secrets never live in config.toml.
+//!   fallback (`password_file`); secrets never live in config.toml.
 
 use std::collections::BTreeMap;
 use std::io::Read;
@@ -128,12 +128,12 @@ fn ssh_config_lookup(host: &str) -> Option<SshEntry> {
 }
 
 /// Resolve the connect endpoint: `~/.ssh/config` wins for the host name, an
-/// explicit `ssh_port` in config.toml always wins over the config `Port`,
+/// explicit `port` in config.toml always wins over the config `Port`,
 /// and a literal host falls back to port 22.
-fn resolve_endpoint(host: &str, ssh_port: Option<u16>) -> (String, u16) {
+fn resolve_endpoint(host: &str, port: Option<u16>) -> (String, u16) {
     match ssh_config_lookup(host) {
-        Some(e) => (e.host_name, ssh_port.unwrap_or(e.port)),
-        None => (host.to_string(), ssh_port.unwrap_or(22)),
+        Some(e) => (e.host_name, port.unwrap_or(e.port)),
+        None => (host.to_string(), port.unwrap_or(22)),
     }
 }
 
@@ -176,10 +176,10 @@ pub struct RemoteCollector {
     alias: String,
     host: String,
     user: String,
-    ssh_key: Option<String>,
-    ssh_password_file: Option<String>,
+    key_file: Option<String>,
+    password_file: Option<String>,
     /// Explicit port from config.toml; wins over `~/.ssh/config`.
-    ssh_port: Option<u16>,
+    port: Option<u16>,
     connect_timeout: Duration,
     exec_timeout: Duration,
     top_n: usize,
@@ -199,9 +199,9 @@ impl RemoteCollector {
         alias: &str,
         host: &str,
         user: &str,
-        ssh_key: Option<String>,
-        ssh_password_file: Option<String>,
-        ssh_port: Option<u16>,
+        key_file: Option<String>,
+        password_file: Option<String>,
+        port: Option<u16>,
         connect_timeout_secs: u64,
         exec_timeout_secs: u64,
         top_n: usize,
@@ -211,9 +211,9 @@ impl RemoteCollector {
             alias: alias.to_string(),
             host: host.to_string(),
             user: user.to_string(),
-            ssh_key,
-            ssh_password_file,
-            ssh_port,
+            key_file,
+            password_file,
+            port,
             connect_timeout: Duration::from_secs(connect_timeout_secs),
             exec_timeout: Duration::from_secs(exec_timeout_secs),
             top_n,
@@ -231,8 +231,8 @@ impl RemoteCollector {
             return Ok(());
         }
         let mut candidates: Vec<String> = Vec::new();
-        if let Some(key) = &self.ssh_key {
-            candidates.push(key.clone());
+        if let Some(key) = &self.key_file {
+            candidates.push(expand_tilde(key));
         }
         // IdentityFile entries from ~/.ssh/config (the ssh CLI honors them).
         if let Some(entry) = ssh_config_lookup(&self.host) {
@@ -256,7 +256,7 @@ impl RemoteCollector {
                 return Ok(());
             }
         }
-        if let Some(password_file) = &self.ssh_password_file {
+        if let Some(password_file) = &self.password_file {
             let path = expand_tilde(password_file);
             if let Ok(password) = std::fs::read_to_string(&path) {
                 let password = password.trim_end_matches(['\r', '\n']);
@@ -271,7 +271,7 @@ impl RemoteCollector {
             self.user,
             self.host,
             candidates.len(),
-            self.ssh_password_file.is_some()
+            self.password_file.is_some()
         )))
     }
 
@@ -311,7 +311,7 @@ impl RemoteCollector {
     }
 
     fn connect(&self) -> Result<Session, CollectError> {
-        let (host, port) = resolve_endpoint(&self.host, self.ssh_port);
+        let (host, port) = resolve_endpoint(&self.host, self.port);
         let addr = resolve_host(&host, port, self.connect_timeout)?;
         let tcp = TcpStream::connect_timeout(&addr, self.connect_timeout)
             .map_err(|e| CollectError::Remote(format!("connect {addr}: {e}")))?;

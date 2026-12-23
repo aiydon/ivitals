@@ -9,27 +9,29 @@ use std::path::PathBuf;
 use anyhow::{bail, Context, Result};
 use serde::Deserialize;
 
-/// One configured server (local or SSH remote).
+/// One monitored server. Connection fields are intentionally protocol-neutral
+/// and explicit so other tools can inspect `config.toml` and test a host:
+///   local  -> runs on this machine
+///   remote -> SSH to host:port as user (key_file/password_file optional)
+///   winrm  -> WinRM/NTLM to host:port as user (password_file required)
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Server {
     pub alias: String,
     pub mode: Mode,
     #[serde(default)]
-    pub ssh_host: Option<String>,
+    pub host: Option<String>,
     #[serde(default)]
-    pub ssh_user: Option<String>,
-    /// Private key file for publickey auth. When omitted, ivitals tries the
-    /// ssh-agent first, then probes ~/.ssh/id_ed25519|id_ecdsa|id_rsa.
+    pub port: Option<u16>,
     #[serde(default)]
-    pub ssh_key: Option<String>,
-    /// Optional password file used only after ssh-agent/public key auth fails.
+    pub user: Option<String>,
+    /// Private key file for SSH public-key auth.
     #[serde(default)]
-    pub ssh_password_file: Option<String>,
-    /// Explicit SSH port. When omitted, a matching `Port` in
-    /// `~/.ssh/config` is used (if any), else 22.
+    pub key_file: Option<String>,
+    /// Local file containing the password. SSH uses it only as a fallback
+    /// after public-key auth; WinRM requires it.
     #[serde(default)]
-    pub ssh_port: Option<u16>,
+    pub password_file: Option<String>,
     #[serde(default = "default_connect_timeout")]
     pub connect_timeout_secs: u64,
     #[serde(default = "default_exec_timeout")]
@@ -37,54 +39,9 @@ pub struct Server {
     /// Per-server metrics interval override (seconds). Defaults to global interval.
     #[serde(default)]
     pub interval_secs: Option<u64>,
-
-    /// Disabled servers stay in the inventory/config but are not collected.
-    #[serde(default = "default_enabled")]
-    pub enabled: bool,
-    /// Metadata for the read-only inventory view (ignored by the collector).
-    #[serde(default)]
-    pub os: Option<String>,
-    #[serde(default)]
-    pub location: Option<String>,
-    #[serde(default)]
-    pub category: Option<String>,
-    #[serde(default)]
-    pub rack: Option<String>,
-    #[serde(default)]
-    pub asset_id: Option<String>,
-    #[serde(default)]
-    pub management_ip: Option<String>,
+    /// Free-form human note (placement/owner). Not used by the collector.
     #[serde(default)]
     pub note: Option<String>,
-    #[serde(default)]
-    pub cpu_model: Option<String>,
-    /// Physical cores across all sockets (used for inventory FLOPS estimates).
-    #[serde(default)]
-    pub cpu_cores: Option<u32>,
-    #[serde(default)]
-    pub memory_gb: Option<f64>,
-    #[serde(default)]
-    pub gpu_model: Option<String>,
-    #[serde(default)]
-    pub gpu_count: Option<u32>,
-    #[serde(default)]
-    pub power_w: Option<u32>,
-
-    /// Windows WinRM collection (mode = "winrm"). The password is read from
-    /// a local file (never stored in config/git).
-    #[serde(default)]
-    pub winrm_user: Option<String>,
-    #[serde(default)]
-    pub winrm_port: Option<u16>,
-    #[serde(default)]
-    pub winrm_password_file: Option<String>,
-    /// Per-operation WinRM helper timeout (seconds); default 45.
-    #[serde(default)]
-    pub winrm_timeout_secs: Option<u64>,
-}
-
-fn default_enabled() -> bool {
-    true
 }
 
 fn default_connect_timeout() -> u64 {
@@ -98,13 +55,11 @@ fn default_exec_timeout() -> u64 {
 #[serde(rename_all = "snake_case")]
 pub enum Mode {
     Local,
+    /// Linux/Unix host collected over SSH.
     Remote,
     /// Windows host collected over WinRM (NTLM) by the bundled helper.
     #[serde(rename = "winrm")]
     WinRm,
-    /// Listed in the inventory/config but never collected (Windows RDP-only,
-    /// waiting for credentials, or temporarily disabled hardware).
-    Inventory,
 }
 
 impl Mode {
@@ -113,12 +68,7 @@ impl Mode {
             Mode::Local => "local",
             Mode::Remote => "remote",
             Mode::WinRm => "winrm",
-            Mode::Inventory => "inventory",
         }
-    }
-
-    pub fn is_monitored(self) -> bool {
-        matches!(self, Mode::Local | Mode::Remote | Mode::WinRm)
     }
 }
 
@@ -276,33 +226,35 @@ impl Config {
                     bail!("server {} interval_secs must be 2..=3600", s.alias);
                 }
             }
-            if s.mode == Mode::WinRm && s.enabled {
-                if s.ssh_host.as_deref().unwrap_or("").is_empty() {
-                    bail!("winrm server {} requires ssh_host (WinRM host/IP)", s.alias);
+            match s.mode {
+                Mode::Local => {}
+                Mode::Remote => {
+                    if s.host.as_deref().unwrap_or("").is_empty() {
+                        bail!("remote server {} requires host", s.alias);
+                    }
+                    if s.user.as_deref().unwrap_or("").is_empty() {
+                        bail!("remote server {} requires user", s.alias);
+                    }
+                    if s.port == Some(0) {
+                        bail!("remote server {} has invalid port 0", s.alias);
+                    }
                 }
-                if s.winrm_user.as_deref().unwrap_or("").is_empty() {
-                    bail!("winrm server {} requires winrm_user", s.alias);
-                }
-                let password_file = s.winrm_password_file.as_deref().unwrap_or("");
-                if password_file.is_empty() {
-                    bail!("winrm server {} requires winrm_password_file", s.alias);
-                }
-                if s.winrm_port == Some(0) {
-                    bail!("winrm server {} has invalid winrm_port 0", s.alias);
-                }
-                if s.winrm_timeout_secs == Some(0) {
-                    bail!("winrm server {} has invalid winrm_timeout_secs 0", s.alias);
-                }
-            }
-            if s.mode == Mode::Remote && s.enabled {
-                if s.ssh_host.as_deref().unwrap_or("").is_empty() {
-                    bail!("remote server {} requires ssh_host", s.alias);
-                }
-                if s.ssh_user.as_deref().unwrap_or("").is_empty() {
-                    bail!("remote server {} requires ssh_user", s.alias);
-                }
-                if s.ssh_port == Some(0) {
-                    bail!("remote server {} has invalid ssh_port 0", s.alias);
+                Mode::WinRm => {
+                    if s.host.as_deref().unwrap_or("").is_empty() {
+                        bail!("winrm server {} requires host", s.alias);
+                    }
+                    if s.user.as_deref().unwrap_or("").is_empty() {
+                        bail!("winrm server {} requires user", s.alias);
+                    }
+                    if s.password_file.as_deref().unwrap_or("").is_empty() {
+                        bail!("winrm server {} requires password_file", s.alias);
+                    }
+                    if s.port == Some(0) {
+                        bail!("winrm server {} has invalid port 0", s.alias);
+                    }
+                    if s.exec_timeout_secs == 0 {
+                        bail!("winrm server {} has invalid exec_timeout_secs 0", s.alias);
+                    }
                 }
             }
         }
@@ -356,8 +308,8 @@ mode = "local"
 [[servers]]
 alias = "math2"
 mode = "remote"
-ssh_host = "math2"
-ssh_user = "monitor"
+host = "math2"
+user = "monitor"
 "#
         .to_string()
     }
@@ -412,7 +364,7 @@ ssh_user = "monitor"
         cfg.servers.push(cfg.servers[0].clone());
         assert!(cfg.validate().is_err());
 
-        let bad = sample().replace("ssh_user = \"monitor\"", "ssh_user = \"\"");
+        let bad = sample().replace("user = \"monitor\"", "user = \"\"");
         let cfg: Config = toml::from_str(&bad).unwrap();
         assert!(cfg.validate().is_err());
     }

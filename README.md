@@ -28,6 +28,10 @@ process exits within ~1 s.
 
 ## Configuration
 
+`config.toml` is the only input. Every active `[[servers]]` block describes one
+host's connection; comment the block out to disable it (there is no
+`enabled` flag or inventory mode).
+
 ```toml
 schema_version = 2
 
@@ -37,6 +41,7 @@ process_interval_secs = 60 # process snapshot period (>= interval_secs)
 top_n_processes = 50       # per snapshot, by CPU then memory
 data_dir = "data"          # relative to the working directory, or absolute
 log_level = "info"
+winrm_python = ".winrm-venv/bin/python" # interpreter with pywinrm
 
 [extras]                   # every key optional; defaults shown
 cpu_detail = true          # iowait/steal/softirq, load 5m/15m, full per-core vector
@@ -49,80 +54,52 @@ psi = true                 # flat psi_cpu_some / psi_mem_some / psi_io_some
 fs_space = true            # per-mount capacity/usage (statvfs / df)
 
 [[servers]]
-alias = "sustech"          # unique, used in file names
-mode = "remote"            # remote | local | winrm | inventory
-ssh_host = "10.16.122.147" # required for remote (ssh config alias ok)
-ssh_user = "monitor"       # required for remote
-ssh_port = 7105            # optional; defaults to ssh config Port, else 22
-connect_timeout_secs = 5
-exec_timeout_secs = 15
-interval_secs = 15         # optional per-server metrics interval (default global)
-# Optional metadata for the dashboard inventory (ignored by the collector):
-enabled = true             # false = listed but not collected
-os = "linux"               # linux | windows
-location = "数学系 M-B1001 机房"
-rack = "机柜1"
-category = "GPU 服务器"
-asset_id = "S2405022"
-management_ip = "10.16.110.73"
-cpu_model = "AMD EPYC 9654 96-Core Processor"
-cpu_cores = 192            # physical cores, for FLOPS estimate
-memory_gb = 1536
-gpu_model = "NVIDIA L20"
-gpu_count = 2
-power_w = 1500
-note = "free-form note"
+alias = "sustech"          # unique, used in data file names
+mode = "remote"            # local | remote (SSH) | winrm (Windows)
+host = "10.16.122.147"     # required for remote/winrm; literal or ssh config alias
+user = "iydon"             # required for remote/winrm
+port = 22                  # optional: default 22 for remote, 5985 for winrm
+key_file = "~/.ssh/id_ed25519" # optional SSH key
+# password_file = "~/.config/ivitals/ssh/<alias>.pw" # optional SSH fallback
+connect_timeout_secs = 5   # defaults shown
+exec_timeout_secs = 15     # WinRM entries use 60
+interval_secs = 15         # optional per-server metrics interval
+note = "M-B1001 机房 · 机柜1" # human note (placement/owner)
 ```
 
-`mode = "winrm"` collects Windows hosts with PowerShell over WinRM (NTLM),
-via `src/collector/scripts/winrm_collect.py` and pywinrm (`make winrm-install`).
-For Windows hosts reachable over SMB but with WinRM disabled, use
-`scripts/windows/bootstrap_winrm.py` (or `make winrm-bootstrap`) to enable
-WinRM once; see `docs/windows-collection.md`.
-Passwords are read from files named by `winrm_password_file` (for example
-`~/.config/ivitals/winrm/<alias>.pw`, chmod 600) and are never stored in
-`config.toml` or passed on the command line. Linux SSH hosts may set
-`ssh_password_file` as a fallback after publickey/agent authentication.
-Windows records have the same
-schema (`mode = "winrm"`), including per-process user/owner, command line,
-executable, parent, CPU, memory and threads. The helper reads OS/CPU/GPU data
-from PowerShell CIM/WMI (`Win32_OperatingSystem`, `Win32_Processor`,
-`Win32_Process`, `Win32_LogicalDisk`, ...) and `nvidia-smi`; it does not need
-fastfetch installed on the Windows host (fastfetch reads the same sources;
-the dashboard draws OS logos itself).
+### Connection semantics
 
-Timeouts: `winrm_timeout_secs` (default 45) bounds each helper invocation and
-is passed to pywinrm/socket timeouts; the PowerShell scripts are compressed
-before WinRM encoding to stay below the Windows command-line limit. WinRM
-slow-tick warnings use a 20s threshold, and hosts without Windows performance
-counters fall back to `Win32_Process` CPU deltas (excluding the Idle process).
+- `mode = "local"`: collect on this machine; `host/user/port` are not needed.
+- `mode = "remote"`: SSH to `host:port` as `user`.
+  - Authentication order: ssh-agent, `key_file`, `~/.ssh/config` IdentityFile,
+    default `~/.ssh/id_*`, then `password_file` if configured.
+  - `host` may be a literal name/IP or an alias from `~/.ssh/config`
+    (`HostName`, `Port`, `IdentityFile` are resolved; explicit `port` wins).
+- `mode = "winrm"`: Windows WinRM/NTLM via the bundled
+  `src/collector/scripts/winrm_collect.py` + pywinrm (`make winrm-install`).
+  - Requires `host`, `user`, `password_file`; `port` defaults to 5985.
+  - Windows collection uses PowerShell CIM/WMI (`Win32_OperatingSystem`,
+    `Win32_Processor`, `Win32_Process`, `Win32_LogicalDisk`, ...) and
+    `nvidia-smi`. It does not require fastfetch on the host.
+  - Hosts with missing Windows performance counters fall back to
+    `Win32_Process` CPU deltas. Missing `nvidia-smi` yields `gpu.state=absent`.
+  - For SMB-reachable Windows hosts with WinRM disabled, run
+    `make winrm-bootstrap HOST=... PASSWORD_FILE=...`
+    (`scripts/windows/bootstrap_winrm.py`) once.
 
-`mode = "inventory"` entries (RDP-only Windows hosts or hosts with temporary
-network/credential issues) are listed by the dashboard but never touched by
-the collector. After a Windows reinstall to Debian/Ubuntu and installing the
-SSH key, flip the entry to `mode = "remote"` + `enabled = true`. Hardware is
-always read from the live host/GPU records, so a repaired or removed GPU (or
-an OS reinstall) is reflected automatically; `host.jsonl` is re-probed every
-10 minutes. Servers without any account/password are not kept in the config.
+Secrets never live in `config.toml`: password files contain one password per
+line and should be `chmod 600`. WinRM helper timeouts are `exec_timeout_secs`
+(default per host; WinRM entries use 60s), enforced by pywinrm/socket timeouts
+and an outer `timeout --signal=KILL`; PowerShell scripts are zlib-compressed
+before WinRM encoding to stay below the Windows command-line limit.
 
-SSH keys: ivitals uses `ssh-agent` + `~/.ssh/id_ed25519`, ..., or an explicit
-`ssh_key`. Keep passwords out of `config.toml`; add the public key to the
-target's `~/.ssh/authorized_keys` (Linux) or
-`C:\ProgramData\ssh\administrators_authorized_keys` (Windows OpenSSH).
-
-`ssh_host` may be a literal host or an alias from `~/.ssh/config`:
-ivitals resolves `HostName`, `Port`, and `IdentityFile` from the first
-matching `Host` block (the config file is read once at startup).
-`ssh_user` always wins over a `User` line in the ssh config, and an
-explicit `ssh_port` always wins over its `Port` line. Without a matching
-block the host is used literally on port 22 (or `ssh_port`). The shipped
-`config.toml` uses literal hosts so it also runs on machines without
-the same ssh config.
-
-An extras family set to `false`/`"off"` is not collected at all: no
-fields, no cost. Availability of the optional sources (NVIDIA driver,
-DCGM, slurm, `/proc/pressure`) is probed once and cached; a missing
-source simply omits the corresponding fields.
+Hardware identity (CPU model/cores, memory, GPU models, OS/kernel) is **not**
+configured here. It is collected into `{alias}-host.jsonl` at startup and
+re-probed every 10 minutes, then cached by the dashboard. If a host has never
+been reached, CPU/GPU/内存/算力 are shown as unknown rather than guessed from
+config. Repaired/removed GPUs and OS reinstalls are reflected in the next host
+probe; there is no `enabled` switch or inventory-only mode: comment out the
+`[[servers]]` block to stop monitoring it.
 
 ## Data layout
 
