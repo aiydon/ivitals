@@ -16,14 +16,20 @@ use ivitals::scheduler::Scheduler;
 fn main() -> anyhow::Result<()> {
     let cfg = Config::load()?;
     init_logger(&cfg.global.log_level);
+    let monitored: Vec<&ivitals::config::Server> = cfg
+        .servers
+        .iter()
+        .filter(|s| s.enabled && s.mode.is_monitored())
+        .collect();
     log::info!(
-        "ivitals starting: {} servers ({:?}), interval={}s process_interval={}s data_dir={}",
-        cfg.servers.len(),
-        cfg.servers
+        "ivitals starting: {} monitored servers ({:?}) of {} configured, interval={}s process_interval={}s data_dir={}",
+        monitored.len(),
+        monitored
             .iter()
             .map(|s| s.alias.as_str())
             .collect::<Vec<_>>()
             .join(", "),
+        cfg.servers.len(),
         cfg.global.interval_secs,
         cfg.global.process_interval_secs,
         cfg.global.data_dir,
@@ -56,7 +62,11 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
 
     let mut collectors: HashMap<String, Box<dyn Collector>> = HashMap::new();
     let extras_flags = ivitals::collector::extras::Flags::from_config(&cfg.extras);
-    for server in &cfg.servers {
+    for server in cfg
+        .servers
+        .iter()
+        .filter(|s| s.enabled && s.mode.is_monitored())
+    {
         match server.mode {
             Mode::Local => {
                 collectors.insert(
@@ -86,6 +96,7 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
                     )),
                 );
             }
+            Mode::Inventory => {}
         }
     }
 

@@ -31,6 +31,42 @@ pub struct Server {
     pub connect_timeout_secs: u64,
     #[serde(default = "default_exec_timeout")]
     pub exec_timeout_secs: u64,
+
+    /// Disabled servers stay in the inventory/config but are not collected.
+    #[serde(default = "default_enabled")]
+    pub enabled: bool,
+    /// Metadata for the read-only inventory view (ignored by the collector).
+    #[serde(default)]
+    pub os: Option<String>,
+    #[serde(default)]
+    pub location: Option<String>,
+    #[serde(default)]
+    pub category: Option<String>,
+    #[serde(default)]
+    pub rack: Option<String>,
+    #[serde(default)]
+    pub asset_id: Option<String>,
+    #[serde(default)]
+    pub management_ip: Option<String>,
+    #[serde(default)]
+    pub note: Option<String>,
+    #[serde(default)]
+    pub cpu_model: Option<String>,
+    /// Physical cores across all sockets (used for inventory FLOPS estimates).
+    #[serde(default)]
+    pub cpu_cores: Option<u32>,
+    #[serde(default)]
+    pub memory_gb: Option<f64>,
+    #[serde(default)]
+    pub gpu_model: Option<String>,
+    #[serde(default)]
+    pub gpu_count: Option<u32>,
+    #[serde(default)]
+    pub power_w: Option<u32>,
+}
+
+fn default_enabled() -> bool {
+    true
 }
 
 fn default_connect_timeout() -> u64 {
@@ -45,6 +81,9 @@ fn default_exec_timeout() -> u64 {
 pub enum Mode {
     Local,
     Remote,
+    /// Listed in the inventory/config but never collected (Windows RDP-only,
+    /// waiting for credentials, or temporarily disabled hardware).
+    Inventory,
 }
 
 impl Mode {
@@ -52,7 +91,12 @@ impl Mode {
         match self {
             Mode::Local => "local",
             Mode::Remote => "remote",
+            Mode::Inventory => "inventory",
         }
+    }
+
+    pub fn is_monitored(self) -> bool {
+        matches!(self, Mode::Local | Mode::Remote)
     }
 }
 
@@ -206,7 +250,7 @@ impl Config {
                     s.alias
                 );
             }
-            if s.mode == Mode::Remote {
+            if s.mode == Mode::Remote && s.enabled {
                 if s.ssh_host.as_deref().unwrap_or("").is_empty() {
                     bail!("remote server {} requires ssh_host", s.alias);
                 }

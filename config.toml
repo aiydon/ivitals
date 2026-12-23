@@ -1,4 +1,17 @@
 # ivitals configuration. Zero CLI args: this file is the only input.
+#
+# Metadata fields (location, rack, os, cpu_model, gpu_model, ...) are used by
+# the read-only dashboard inventory and ignored by the collector.
+#
+#   mode = "local"      collect on this machine
+#   mode = "remote"     collect over SSH (bash script embedded in ivitals)
+#   mode = "inventory"  listed in the inventory only; never collected
+#                       (Windows RDP-only hosts, or hosts still waiting for
+#                       SSH credentials). Flip to "remote" + enabled = true
+#                       once Linux/OpenSSH access is ready.
+#
+# SSH keys: ~/.ssh/id_ed25519 (configured on reachable Linux hosts in
+# 2026-12). Passwords from the source spreadsheets are never stored here.
 schema_version = 2
 
 [global]
@@ -18,12 +31,13 @@ gpu_detail = "auto"
 slurm = "auto"
 fs_space = true
 
-# Remote servers use literal hosts (resolved from ~/.ssh/config on
-# 2026-11-17) so ivitals runs on machines without the same ssh config.
-# Aliases still work if present; an explicit ssh_port always wins over
-# a Port line in ~/.ssh/config. Note: the 10.16.x.x LAN IPs are only
-# reachable from within that network.
+# ============================================================================
+# Monitoring targets (Linux + local)
+# ============================================================================
 
+# 数学系 M-B1001 机房 / 机柜1 / GPU服务器
+# PowerEdge R7625, 2x EPYC 9654 96C, 1.5 TiB RAM, 2x L20, 1500W
+# 资产 S2405022, 管理 IP 10.16.110.73
 [[servers]]
 alias = "sustech"
 mode = "remote"
@@ -31,7 +45,93 @@ ssh_host = "10.16.122.147"
 ssh_user = "iydon"
 connect_timeout_secs = 5
 exec_timeout_secs = 15
+os = "linux"
+location = "数学系 M-B1001 机房"
+rack = "机柜1"
+category = "GPU 服务器"
+asset_id = "S2405022"
+management_ip = "10.16.110.73"
+cpu_model = "AMD EPYC 9654 96-Core Processor"
+cpu_cores = 192
+memory_gb = 1536
+gpu_model = "NVIDIA L20"
+gpu_count = 2
+power_w = 1500
+note = "Ubuntu 22.04；2x L20"
 
+# 数学系 M-B1001 机房 / 机柜2 / GPU服务器
+# Rack Server-G448-H4, 2x EPYC 9575F 64C, 512 GiB, 2x RTX PRO 5000 72G
+# 资料记为 L20，实测 2026-12 已换为 RTX PRO 5000 72GB Blackwell
+# 管理 IP 10.16.106.72
+[[servers]]
+alias = "mb1001-r2-106-80"
+mode = "remote"
+ssh_host = "10.16.106.80"
+ssh_user = "amax"
+connect_timeout_secs = 5
+exec_timeout_secs = 15
+os = "linux"
+location = "数学系 M-B1001 机房"
+rack = "机柜2"
+category = "GPU 服务器"
+management_ip = "10.16.106.72"
+cpu_model = "AMD EPYC 9575F 64-Core Processor"
+cpu_cores = 128
+memory_gb = 512
+gpu_model = "NVIDIA RTX PRO 5000 72GB Blackwell"
+gpu_count = 2
+power_w = 1900
+note = "Ubuntu 20.04；实测 2x RTX PRO 5000 72G（资料旧值 L20）"
+
+# 数学系 M-B1001 机房 / 机柜3 / GPU服务器
+# Rack Server-G448-H4, 2200W；资料未填 CPU/GPU
+# 实测 2x EPYC 9575F 64C + 2x RTX PRO 5000 72G
+# 管理 IP 10.16.103.78
+[[servers]]
+alias = "mb1001-r3-33-177"
+mode = "remote"
+ssh_host = "10.16.33.177"
+ssh_user = "amax"
+connect_timeout_secs = 5
+exec_timeout_secs = 15
+os = "linux"
+location = "数学系 M-B1001 机房"
+rack = "机柜3"
+category = "GPU 服务器"
+management_ip = "10.16.103.78"
+cpu_model = "AMD EPYC 9575F 64-Core Processor"
+cpu_cores = 128
+memory_gb = 512
+gpu_model = "NVIDIA RTX PRO 5000 72GB Blackwell"
+gpu_count = 2
+power_w = 2200
+note = "Ubuntu 20.04；实测配置按运行时采集为准"
+
+# 检测中心 / Ubuntu 服务器
+# Intel Xeon Platinum 8268 2.9GHz x4 sockets (96C/192T), 2.0 TiB RAM
+# 4x NVIDIA TITAN V 12GB；管理 IP 172.18.18.66
+# 免密账号 cuishumo（无 sudo，进程详情部分受限）
+[[servers]]
+alias = "zdzx-18-24"
+mode = "remote"
+ssh_host = "172.18.18.24"
+ssh_user = "cuishumo"
+connect_timeout_secs = 5
+exec_timeout_secs = 15
+os = "linux"
+location = "检测中心"
+rack = "检测中心"
+category = "GPU 服务器"
+management_ip = "172.18.18.66"
+cpu_model = "Intel Xeon Platinum 8268 2.90GHz"
+cpu_cores = 96
+memory_gb = 2048
+gpu_model = "NVIDIA TITAN V"
+gpu_count = 4
+power_w = 2200
+note = "Ubuntu 20.04；4x TITAN V；免密账号 cuishumo"
+
+# 外部节点（原有）
 [[servers]]
 alias = "sinotruk"
 mode = "remote"
@@ -40,6 +140,13 @@ ssh_user = "sinotruk"
 ssh_port = 7105
 connect_timeout_secs = 5
 exec_timeout_secs = 15
+os = "linux"
+location = "外部（frp 隧道）"
+category = "计算节点"
+cpu_model = "Intel Core i7-6700 3.40GHz"
+cpu_cores = 4
+memory_gb = 8
+note = "原有节点；通过 frp.iydon.top:7105；Ubuntu 20.04"
 
 [[servers]]
 alias = "valadu"
@@ -48,6 +155,13 @@ ssh_host = "10.25.179.122"
 ssh_user = "iydon"
 connect_timeout_secs = 5
 exec_timeout_secs = 15
+os = "linux"
+location = "10.25 网络"
+category = "工作站"
+cpu_model = "AMD Ryzen 7 5800H"
+cpu_cores = 8
+memory_gb = 16
+note = "AMD Ryzen 7 5800H，16 线程，无 NVIDIA GPU；Debian 13"
 
 [[servers]]
 alias = "frp"
@@ -56,6 +170,13 @@ ssh_host = "frp.iydon.top"
 ssh_user = "root"
 connect_timeout_secs = 5
 exec_timeout_secs = 15
+os = "linux"
+location = "公网"
+category = "中转节点"
+cpu_model = "Intel Xeon Platinum"
+cpu_cores = 1
+memory_gb = 2
+note = "frp 中转 VPS；Debian 13"
 
 [[servers]]
 alias = "data"
@@ -64,7 +185,291 @@ ssh_host = "data.iydon.top"
 ssh_user = "data"
 connect_timeout_secs = 5
 exec_timeout_secs = 15
+os = "linux"
+location = "公网"
+category = "数据节点"
+cpu_model = "Intel Core i7-6700 3.40GHz"
+cpu_cores = 4
+memory_gb = 4
+note = "数据节点（低配，已做 SSH 会话复用）；Fedora 35"
 
 [[servers]]
 alias = "local"
 mode = "local"
+os = "linux"
+location = "本地工作站"
+category = "工作站"
+cpu_model = "Intel Core i9-14900K"
+cpu_cores = 24
+memory_gb = 128
+gpu_model = "NVIDIA RTX 5070 Ti"
+gpu_count = 1
+note = "当前运行 ivitals 的主机（10.16.71.12）"
+
+# ============================================================================
+# Inventory only (not collected): Windows / RDP-only / waiting for credentials
+# ============================================================================
+
+# 机柜1 / GPU服务器（Windows, R7625, 2x EPYC 9754 128C, 256GB, 2x L20, 1650W）
+[[servers]]
+alias = "mb1001-r1-22-228"
+mode = "inventory"
+ssh_host = "10.16.22.228"
+os = "windows"
+location = "数学系 M-B1001 机房"
+rack = "机柜1"
+category = "GPU 服务器"
+asset_id = "S2507044"
+management_ip = "10.16.123.181"
+cpu_model = "AMD EPYC 9754 128-Core Processor"
+cpu_cores = 256
+memory_gb = 256
+gpu_model = "NVIDIA L20"
+gpu_count = 2
+power_w = 1650
+note = "Windows；仅 RDP（administrator），暂不支持 ivitals 采集"
+
+[[servers]]
+alias = "mb1001-r1-26-126"
+mode = "inventory"
+ssh_host = "10.16.26.126"
+os = "windows"
+location = "数学系 M-B1001 机房"
+rack = "机柜1"
+category = "GPU 服务器"
+asset_id = "S2507045"
+management_ip = "10.16.116.210"
+cpu_model = "AMD EPYC 9754 128-Core Processor"
+cpu_cores = 256
+memory_gb = 256
+gpu_model = "NVIDIA L20"
+gpu_count = 2
+power_w = 1650
+note = "Windows；仅 RDP（administrator），暂不支持 ivitals 采集"
+
+[[servers]]
+alias = "mb1001-r1-47-242"
+mode = "inventory"
+ssh_host = "10.16.47.242"
+os = "linux"
+location = "数学系 M-B1001 机房"
+rack = "机柜1"
+category = "服务器"
+management_ip = "10.16.7.79"
+note = "Ubuntu SSH 可达；资料中无业务账号凭据，待配置免密后启用"
+
+# 机柜1 / R7725（功耗表 172.18.45.161，OpenSSH_for_Windows）
+[[servers]]
+alias = "mb1001-r1-172-18-45-161"
+mode = "inventory"
+ssh_host = "172.18.45.161"
+os = "windows"
+location = "数学系 M-B1001 机房"
+rack = "机柜1"
+category = "CPU 服务器"
+cpu_model = "AMD EPYC 9755 128-Core Processor"
+cpu_cores = 256
+memory_gb = 2304
+power_w = 1550
+note = "PowerEdge R7725；Windows OpenSSH，资料中无账号凭据"
+
+# 机柜1 / CPU 服务器（Windows, R7625, 2x EPYC 9654, 1.5TB, 1150W, RDP 36688）
+[[servers]]
+alias = "mb1001-r1-123-225"
+mode = "inventory"
+ssh_host = "10.16.123.225"
+os = "windows"
+location = "数学系 M-B1001 机房"
+rack = "机柜1"
+category = "CPU 服务器"
+asset_id = "S2405021"
+management_ip = "10.16.84.21"
+cpu_model = "AMD EPYC 9654 96-Core Processor"
+cpu_cores = 192
+memory_gb = 1536
+power_w = 1150
+note = "Windows；RDP 36688，暂不支持采集"
+
+[[servers]]
+alias = "mb1001-r1-123-191"
+mode = "inventory"
+ssh_host = "10.16.123.191"
+os = "windows"
+location = "数学系 M-B1001 机房"
+rack = "机柜1"
+category = "CPU 服务器"
+asset_id = "S2405020"
+management_ip = "10.16.117.12"
+cpu_model = "AMD EPYC 9654 96-Core Processor"
+cpu_cores = 192
+memory_gb = 1536
+power_w = 1150
+note = "Windows；RDP 36688，暂不支持采集"
+
+# 机柜2 / GPU 服务器（Windows, G242-H4, 2x EPYC 9755, 512GB, 2x RTX PRO 5000 72G, 1950W）
+[[servers]]
+alias = "mb1001-r2-86-105"
+mode = "inventory"
+ssh_host = "10.16.86.105"
+os = "windows"
+location = "数学系 M-B1001 机房"
+rack = "机柜2"
+category = "GPU 服务器"
+management_ip = "10.16.100.5"
+cpu_model = "AMD EPYC 9755 128-Core Processor"
+cpu_cores = 256
+memory_gb = 512
+gpu_model = "NVIDIA RTX PRO 5000 72GB"
+gpu_count = 2
+power_w = 1950
+note = "Windows；暂不支持采集"
+
+[[servers]]
+alias = "mb1001-r2-98-23"
+mode = "inventory"
+ssh_host = "10.16.98.23"
+os = "windows"
+location = "数学系 M-B1001 机房"
+rack = "机柜2"
+category = "GPU 服务器"
+management_ip = "10.16.113.89"
+cpu_model = "AMD EPYC 9755 128-Core Processor"
+cpu_cores = 256
+memory_gb = 512
+gpu_model = "NVIDIA RTX PRO 5000 72GB"
+gpu_count = 2
+power_w = 1950
+note = "Windows；暂不支持采集"
+
+[[servers]]
+alias = "mb1001-r2-52-28"
+mode = "inventory"
+ssh_host = "10.16.52.28"
+os = "windows"
+location = "数学系 M-B1001 机房"
+rack = "机柜2"
+category = "GPU 服务器"
+asset_id = "S2601474"
+management_ip = "10.16.61.80"
+cpu_model = "AMD EPYC 9755 128-Core Processor"
+cpu_cores = 256
+memory_gb = 512
+gpu_model = "NVIDIA RTX PRO 5000 72GB"
+gpu_count = 2
+power_w = 1950
+note = "Windows；暂不支持采集"
+
+# 机柜2 / CPU 服务器（Windows, G242-H4, 2x EPYC 9755, 512GB, 1220W）
+[[servers]]
+alias = "mb1001-r2-99-248"
+mode = "inventory"
+ssh_host = "10.16.99.248"
+os = "windows"
+location = "数学系 M-B1001 机房"
+rack = "机柜2"
+category = "CPU 服务器"
+management_ip = "10.16.99.63"
+cpu_model = "AMD EPYC 9755 128-Core Processor"
+cpu_cores = 256
+memory_gb = 512
+power_w = 1220
+note = "Windows；暂不支持采集"
+
+# 机柜2 / A100 服务器（Supermicro 418G-Q20X12, 2x Xeon Platinum 8336C, 4x A100 40GB, 2765W）
+[[servers]]
+alias = "mb1001-r2-54-78"
+mode = "inventory"
+ssh_host = "10.16.54.78"
+os = "linux"
+location = "数学系 M-B1001 机房"
+rack = "机柜2"
+category = "GPU 服务器"
+cpu_model = "Intel Xeon Platinum 8336C 2.30GHz"
+cpu_cores = 64
+gpu_model = "NVIDIA A100 40GB"
+gpu_count = 4
+power_w = 2765
+note = "Ubuntu SSH 可达；资料中无账号凭据，待配置免密后启用（4x A100）"
+
+# 机柜3 / 服务器
+[[servers]]
+alias = "mb1001-r3-38-147"
+mode = "inventory"
+ssh_host = "10.16.38.147"
+os = "linux"
+location = "数学系 M-B1001 机房"
+rack = "机柜3"
+category = "服务器"
+management_ip = "10.16.38.146"
+power_w = 2700
+note = "Ubuntu SSH 可达；资料中无账号/硬件细节，待补充"
+
+# 机柜5 / 服务器
+[[servers]]
+alias = "mb1001-r5-15-201"
+mode = "inventory"
+ssh_host = "10.16.15.201"
+os = "linux"
+location = "数学系 M-B1001 机房"
+rack = "机柜5"
+category = "服务器"
+management_ip = "10.16.71.153"
+power_w = 1900
+note = "ASUS ESC8000A-E13-DR；Ubuntu SSH 可达；资料中无账号凭据"
+
+[[servers]]
+alias = "mb1001-r5-28-32"
+mode = "inventory"
+ssh_host = "10.16.28.32"
+os = "linux"
+location = "数学系 M-B1001 机房"
+rack = "机柜5"
+category = "CPU 服务器"
+management_ip = "10.16.68.34"
+cpu_model = "Intel Xeon Silver 4410Y"
+cpu_cores = 24
+power_w = 1600
+note = "宝德 PR2715E；Debian SSH 可达；资料中无账号凭据"
+
+# 检测中心 / Windows 服务器（RDP 36688）
+[[servers]]
+alias = "zdzx-18-26"
+mode = "inventory"
+ssh_host = "172.18.18.26"
+os = "windows"
+location = "检测中心"
+rack = "检测中心"
+category = "服务器"
+management_ip = "172.18.18.65"
+note = "Windows；RDP 172.18.18.26:36688，暂不支持采集"
+
+# 检测中心 / 李景治老师服务器
+[[servers]]
+alias = "ljz-172-18-4-47"
+mode = "inventory"
+ssh_host = "172.18.4.47"
+os = "windows"
+location = "检测中心（李景治老师）"
+rack = "检测中心"
+category = "服务器"
+note = "Windows Server 2012 R2；RDP 33899，暂不支持采集"
+
+[[servers]]
+alias = "ljz-172-18-4-46"
+mode = "inventory"
+ssh_host = "172.18.4.46"
+os = "linux"
+location = "检测中心（李景治老师）"
+rack = "检测中心"
+category = "服务器"
+note = "CentOS；资料账号 root；网络当前不可达/未加免密"
+
+[[servers]]
+alias = "ljz-172-18-6-17"
+mode = "inventory"
+ssh_host = "172.18.6.17"
+os = "linux"
+location = "检测中心（李景治老师）"
+rack = "检测中心"
+category = "服务器"
+note = "CentOS；资料写 172.18.4.45 → 172.18.6.17:33899；当前不可达"
