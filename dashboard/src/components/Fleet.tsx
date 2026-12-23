@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { LayoutGrid, List } from "lucide-react";
+import { Cpu, LayoutGrid, List } from "lucide-react";
 
 import { api } from "../api";
 import { DateRangeBar } from "./DateRangeBar";
@@ -15,6 +15,7 @@ import {
 } from "../format";
 import { collectorErrorSummary } from "../shared/collectorError";
 import { estimateServerFlops, formatTflops, type FlopsEstimate } from "../shared/flops";
+import { orderHosts } from "../shared/ordering";
 import type {
   GpuInfo,
   MetaResponse,
@@ -116,7 +117,7 @@ function weighted(
   return { avg: sum / weightSum, p95, max: max === -Infinity ? null : max };
 }
 
-function gpuBadgeCount(row: HostHistory): number {
+function gpuCountForRow(row: HostHistory): number {
   if (row.gpus > 0) return row.gpus;
   return row.status === "online" ? 0 : (row.gpuCount ?? 0);
 }
@@ -487,12 +488,7 @@ export function FleetPanel({
     for (const row of rows) {
       if (!servers.some((server) => server.alias === row.alias)) out.push(row);
     }
-    return out.sort(
-      (a, b) =>
-        Number(a.inventory) - Number(b.inventory) ||
-        (b.flops.totalTflops ?? -1) - (a.flops.totalTflops ?? -1) ||
-        a.alias.localeCompare(b.alias),
-    );
+    return orderHosts(out, (row) => row.flops.totalTflops);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, overview]);
 
@@ -715,16 +711,9 @@ ${row.flops.basis}`,
               <span className="card-head">
                 <span className="card-title">
                   <strong>{row.alias}</strong>
-                  <span className="card-title-flags">
-                    {gpuBadgeCount(row) > 0 && (
-                      <span className="gpu-badge" title={`${gpuBadgeCount(row)} 张 GPU`}>
-                        🎮 {gpuBadgeCount(row)}
-                      </span>
-                    )}
-                    <span className={`status ${row.status}`}>
-                      <span className="status-dot" aria-hidden="true" />
-                      {STATUS_LABEL[row.status]}
-                    </span>
+                  <span className={`status ${row.status}`}>
+                    <span className="status-dot" aria-hidden="true" />
+                    {STATUS_LABEL[row.status]}
                   </span>
                 </span>
                 <span className="card-sub" title={row.note ?? row.remark}>
@@ -751,8 +740,8 @@ ${row.flops.basis}`,
                   <span title={`区间均值 ${formatPercent(row.memAvg)} · ${formatBytes(row.memUsedBytes)} / ${formatBytes(row.memTotalBytes)}`}>
                     <b>内存</b> {formatPercent(row.memAvg)}
                   </span>
-                  <span title={`区间均值 ${formatPercent(row.gpuAvg)} · 显存 ${formatBytes(row.gpuUsedBytes)} / ${formatBytes(row.gpuTotalBytes)}`}>
-                    <b>GPU</b> {row.gpus > 0 ? `${row.gpus} 张 · ${formatPercent(row.gpuAvg)}` : "—"}
+                  <span title={`${gpuCountForRow(row)} 张 GPU · 区间均值 ${formatPercent(row.gpuAvg)} · 显存 ${formatBytes(row.gpuUsedBytes)} / ${formatBytes(row.gpuTotalBytes)}`}>
+                    <b>GPU</b> {row.gpus > 0 ? formatPercent(row.gpuAvg) : "—"}
                   </span>
                   <span title={`最新 ${formatPercent(row.latestFs)} · 已用 ${formatBytes(row.fsUsedBytes)} / ${formatBytes(row.fsTotalBytes)} · 读 ${formatRate(row.latestRead)} 写 ${formatRate(row.latestWrite)}`}>
                     <b>磁盘</b> {formatPercent(row.latestFs)}
@@ -785,9 +774,14 @@ ${row.flops.basis}`,
                 <span className="card-flops" title={row.flops.basis}>
                   算力 ≈ <strong>{formatTflops(row.flops.totalTflops)}</strong>
                 </span>
-                <span className="mono muted tiny">
-                  {row.inventory ? "清单（未接入采集）" : row.flops.gpuCount > 0 ? `GPU×${row.flops.gpuCount}` : ""}
-                </span>
+                {gpuCountForRow(row) > 0 ? (
+                  <span className="gpu-indicator" title={`${gpuCountForRow(row)} 张 GPU`}>
+                    <Cpu size={11} strokeWidth={1.8} aria-hidden="true" />
+                    GPU×{gpuCountForRow(row)}
+                  </span>
+                ) : row.inventory ? (
+                  <span className="mono muted tiny">清单（未接入采集）</span>
+                ) : null}
               </span>
             </button>
           ))}
@@ -828,16 +822,9 @@ ${row.flops.basis}`,
               >
                 <span className="fleet-title">
                   <strong>{row.alias}</strong>
-                  <span className="fleet-title-flags">
-                    {gpuBadgeCount(row) > 0 && (
-                      <span className="gpu-badge" title={`${gpuBadgeCount(row)} 张 GPU`}>
-                        🎮 {gpuBadgeCount(row)}
-                      </span>
-                    )}
-                    <span className={`status ${row.status}`}>
-                      <span className="status-dot" aria-hidden="true" />
-                      {STATUS_LABEL[row.status]}
-                    </span>
+                  <span className={`status ${row.status}`}>
+                    <span className="status-dot" aria-hidden="true" />
+                    {STATUS_LABEL[row.status]}
                   </span>
                 </span>
                 <span className="fleet-sub">
@@ -892,17 +879,20 @@ ${row.flops.basis}`,
                     ? `区间均值 ${formatPercent(row.gpuAvg)}\n最新显存 ${formatBytes(
                         row.gpuUsedBytes,
                       )} / ${formatBytes(row.gpuTotalBytes)}`
-                    : "未检测到 NVIDIA GPU"
+                    : gpuCountForRow(row) > 0
+                      ? `${gpuCountForRow(row)} 张 GPU · 暂无实时数据`
+                      : "未检测到 NVIDIA GPU"
                 }
               >
                 <strong className="stat-value">
                   {row.gpuAvg === null ? "—" : formatPercent(row.gpuAvg)}
                 </strong>
-                {row.gpus > 0 && (
-                  <>
-                    <MiniMeter value={row.gpuAvg} tone="gpu" />
-                    <span className="stat-note mono">{row.gpus} 张</span>
-                  </>
+                {row.gpus > 0 && <MiniMeter value={row.gpuAvg} tone="gpu" />}
+                {gpuCountForRow(row) > 0 && (
+                  <span className="gpu-indicator">
+                    <Cpu size={11} strokeWidth={1.8} aria-hidden="true" />
+                    GPU×{gpuCountForRow(row)}
+                  </span>
                 )}
               </span>
 

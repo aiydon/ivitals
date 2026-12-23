@@ -20,6 +20,7 @@ import { ProcessPanel } from "./components/ProcessPanel";
 import { SeriesPanel } from "./components/SeriesPanel";
 import { formatDateTime } from "./format";
 import { estimateServerFlops, formatTflops } from "./shared/flops";
+import { orderHosts } from "./shared/ordering";
 import type { MetaResponse, OverviewResponse } from "./shared/types";
 import { useTheme } from "./theme";
 
@@ -211,17 +212,8 @@ export function App() {
       mode: server.mode,
       flopsTotal: null,
     }));
-  const visibleHosts = [...hostRows].sort(
-    (a, b) =>
-      Number(a.status === "inventory") - Number(b.status === "inventory") ||
-      (b.flopsTotal ?? -1) - (a.flopsTotal ?? -1) ||
-      a.alias.localeCompare(b.alias),
-  );
+  const visibleHosts = orderHosts(hostRows, (host) => host.flopsTotal);
   const selectedServer = overview?.servers.find((server) => server.alias === selected) ?? null;
-  const selectedInventory =
-    selectedServer?.status === "inventory" ||
-    selectedServer?.mode === "inventory" ||
-    selectedServer?.enabled === false;
   const generated = overview?.generatedAt ?? meta.generatedAt;
   const isFleet = route.view === "fleet";
   const selectedFlops = selectedServer
@@ -347,7 +339,7 @@ export function App() {
           </div>
         </header>
 
-        {!isFleet && !selectedInventory && (
+        {!isFleet && (
           <div className="host-tabs" role="tablist" aria-label="主机视图">
             {HOST_TABS.map((tab) => {
               const Icon =
@@ -408,20 +400,20 @@ export function App() {
           />
         )}
 
-        {!isFleet && (selectedInventory || route.tab === "overview") && (
+        {!isFleet && route.tab === "overview" && (
           <OverviewPanel
             server={selectedServer}
             loading={!overview && !overviewError}
             error={null}
           />
         )}
-        {!isFleet && !selectedInventory && route.tab === "telemetry" && (
+        {!isFleet && route.tab === "telemetry" && (
           <SeriesPanel meta={meta} server={selected} reloadToken={nonce} />
         )}
-        {!isFleet && !selectedInventory && route.tab === "cores" && (
+        {!isFleet && route.tab === "cores" && (
           <CorePanel meta={meta} server={selected} reloadToken={nonce} />
         )}
-        {!isFleet && !selectedInventory && route.tab === "processes" && (
+        {!isFleet && route.tab === "processes" && (
           <ProcessPanel meta={meta} server={selected} reloadToken={nonce} />
         )}
 

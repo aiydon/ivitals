@@ -2279,29 +2279,21 @@ tbody tr:hover {
   white-space: nowrap;
 }
 
-.card-title-flags,
-.fleet-title-flags {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-}
-
 .card-title strong {
   flex: 1;
   min-width: 0;
 }
 
-.gpu-badge {
+.gpu-indicator {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 1px 7px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--raised);
-  color: var(--secondary);
+  gap: 4px;
+  color: var(--accent);
   font-size: 10px;
-  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.gpu-indicator svg {
+  flex: none;
 }
