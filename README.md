@@ -75,6 +75,9 @@ note = "free-form note"
 
 `mode = "winrm"` collects Windows hosts with PowerShell over WinRM (NTLM),
 via `src/collector/scripts/winrm_collect.py` and pywinrm (`make winrm-install`).
+For Windows hosts reachable over SMB but with WinRM disabled, use
+`scripts/windows/bootstrap_winrm.py` (or `make winrm-bootstrap`) to enable
+WinRM once; see `docs/windows-collection.md`.
 Passwords are read from files named by `winrm_password_file` (for example
 `~/.config/ivitals/winrm/<alias>.pw`, chmod 600) and are never stored in
 `config.toml` or passed on the command line. Windows records have the same
