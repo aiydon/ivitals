@@ -25,7 +25,9 @@ use crate::config::Config;
 use crate::model::Record;
 
 const WARN_WINDOW: Duration = Duration::from_secs(60);
-const HOST_REFRESH_SECS: u64 = 86_400;
+// Re-probe host identity (OS/CPU/RAM/GPU models) every 10 minutes so a
+// reinstalled OS or a GPU added/removed after repair shows up promptly.
+const HOST_REFRESH_SECS: u64 = 600;
 
 /// Per-key warn throttling.
 #[derive(Default)]
@@ -67,7 +69,12 @@ impl Scheduler {
             tick_period,
             process_interval: Duration::from_secs(cfg.global.process_interval_secs),
             slow_threshold: tick_period / 2,
-            servers: cfg.servers.clone(),
+            servers: cfg
+                .servers
+                .iter()
+                .filter(|s| s.enabled && s.mode.is_monitored())
+                .cloned()
+                .collect(),
             collectors,
             tx,
         }

@@ -538,6 +538,10 @@ fn parse_host_section(text: &str, alias: &str) -> Option<HostInfo> {
             .get("core_count")
             .and_then(|v| v.parse().ok())
             .unwrap_or(0),
+        physical_cores: fields
+            .get("physical_cores")
+            .and_then(|v| v.parse().ok())
+            .filter(|n: &usize| *n > 0),
         mem_total_bytes: fields
             .get("mem_total_bytes")
             .and_then(|v| v.parse().ok())

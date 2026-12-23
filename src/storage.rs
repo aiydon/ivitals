@@ -399,6 +399,7 @@ mod tests {
             arch: Some("x86_64".into()),
             cpu_model: Some("EPYC".into()),
             core_count: 64,
+            physical_cores: Some(32),
             mem_total_bytes: 1_000,
             boot_time_ms: Some(0),
             uptime_secs: Some(1),

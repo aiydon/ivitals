@@ -56,6 +56,16 @@ tmo() {
   fi
 }
 
+# nvidia-smi can take several seconds on older/slower GPUs; give it room
+# without ever letting it hang the tick indefinitely.
+tmo_gpu() {
+  if command -v timeout >/dev/null 2>&1; then
+    timeout 10 "$@"
+  else
+    "$@"
+  fi
+}
+
 now_ms() {
   local t="${EPOCHREALTIME:-}"
   if [ -n "$t" ]; then
@@ -72,7 +82,7 @@ T0=$(now_ms)
 
 # ---------- CPU: two /proc/stat samples 200 ms apart ----------
 cpu_sample() {
-  awk '/^cpu /{idle=$5+$6; total=0; for(i=2;i<=NF;i++) total+=$i; printf "%d %d", total, idle}' /proc/stat
+  awk '/^cpu /{idle=$5+$6; total=0; for(i=2;i<=NF;i++) total+=$i; printf "%.0f %.0f", total, idle}' /proc/stat
 }
 read -r S1T S1I <<<"$(cpu_sample)"
 sleep 0.2
@@ -85,16 +95,39 @@ read -r LOAD1 LOAD5 LOAD15 _ < /proc/loadavg
 LOAD1=${LOAD1:-0}
 
 # ---------- memory ----------
-read -r MT MU MA <<<"$(awk '/^MemTotal:/{t=$2*1024} /^MemAvailable:/{a=$2*1024} END{printf "%d %d %d", t, t-a, a}' /proc/meminfo)"
+# awk %d clamps at INT_MAX on mawk, so large byte counts must use %.0f.
+read -r MT MU MA <<<"$(awk '/^MemTotal:/{t=$2*1024} /^MemAvailable:/{a=$2*1024} END{printf "%.0f %.0f %.0f", t, t-a, a}' /proc/meminfo)"
 MT=${MT:-0}; MU=${MU:-0}; MA=${MA:-0}
 
 # ---------- gpu ----------
+# One combined nvidia-smi call serves both the core gpu list and the
+# gpu_detail extras section; some hosts take seconds per call.
 GPU_JSON='{"state":"absent"}'
+SMI_OUT=""
+SMI_DETAIL=0
+SMI_FAIL=0
 if command -v nvidia-smi >/dev/null 2>&1; then
-  if SMI_OUT=$(tmo nvidia-smi --query-gpu=index,name,utilization.gpu,utilization.memory,memory.used,memory.total,temperature.gpu \
-        --format=csv,noheader,nounits 2>/dev/null); then
-    if [ -n "$SMI_OUT" ]; then
-      GPUS=$(printf '%s\n' "$SMI_OUT" | awk -F', *' '
+  if [ "$EX_GPU" = 1 ]; then
+    if SMI_OUT=$(tmo_gpu nvidia-smi --query-gpu=index,name,utilization.gpu,utilization.memory,memory.used,memory.total,temperature.gpu,power.draw,fan.speed,clocks.sm,clocks.mem,pstate,clocks_throttle_reasons.active --format=csv,noheader,nounits 2>/dev/null); then
+      SMI_DETAIL=1
+    else
+      SMI_OUT=""
+    fi
+  fi
+  if [ "$SMI_DETAIL" != 1 ]; then
+    if SMI_OUT=$(tmo_gpu nvidia-smi --query-gpu=index,name,utilization.gpu,utilization.memory,memory.used,memory.total,temperature.gpu \
+          --format=csv,noheader,nounits 2>/dev/null); then
+      :
+    else
+      SMI_OUT=""
+      SMI_FAIL=1
+    fi
+  fi
+  if [ "$SMI_FAIL" = 1 ]; then
+    SMI_ERR=$(tmo_gpu nvidia-smi 2>&1 >/dev/null | head -c 200 | tr -d '"\\\r\n')
+    GPU_JSON="{\"state\":\"error\",\"message\":\"nvidia-smi failed: ${SMI_ERR}\"}"
+  elif [ -n "$SMI_OUT" ]; then
+    GPUS=$(printf '%s\n' "$SMI_OUT" | awk -F', *' '
         function esc(s,   i,c,out) {
           out="";
           for (i=1; i<=length(s); i++) {
@@ -112,13 +145,7 @@ if command -v nvidia-smi >/dev/null 2>&1; then
           printf "%s{\"index\":%s,\"name\":\"%s\",\"util_percent\":%s,%s\"mem_used_mb\":%s,\"mem_total_mb\":%s,\"temp_c\":%s}",
                  (NR > 1 ? "," : ""), $1, esc($2), $3, mem_util, $5, $6, $7;
         }')
-      GPU_JSON="{\"state\":\"ok\",\"gpus\":[${GPUS}]}"
-    else
-      GPU_JSON='{"state":"absent"}'
-    fi
-  else
-    SMI_ERR=$(tmo nvidia-smi 2>&1 >/dev/null | head -c 200 | tr -d '"\\\r\n')
-    GPU_JSON="{\"state\":\"error\",\"message\":\"nvidia-smi failed: ${SMI_ERR}\"}"
+    GPU_JSON="{\"state\":\"ok\",\"gpus\":[${GPUS}]}"
   fi
 fi
 
@@ -132,7 +159,7 @@ printf '{"schema_version":2,"ts_ms":%s,"server":"%s","mode":"remote","collect_ms
 if [ "$EMIT_PROCESSES" = "1" ]; then
   TOTAL=$(ls /proc 2>/dev/null | grep -c '^[0-9]')
   # GNU ps: nlwp = light-weight processes (threads), rss in KiB.
-  TOTAL_THREADS=$(tmo ps -e -o nlwp= 2>/dev/null | awk '{s+=$1} END{printf "%d", s+0}')
+  TOTAL_THREADS=$(tmo ps -e -o nlwp= 2>/dev/null | awk '{s+=$1} END{printf "%.0f", s+0}')
   TOTAL_THREADS=${TOTAL_THREADS:-0}
   STATE_JSON=$(tmo ps -eo state= 2>/dev/null | awk '{s=$1; if (s=="") s="?"; c[s]++} END{first=1; for (k in c) {printf "%s\"%s\":%d", (first?"":","), k, c[k]; first=0}}')
   ROWS=$(tmo ps -eo pid=,ppid=,pcpu=,pmem=,state=,time=,nlwp=,rss=,user=,comm= --sort=-pcpu 2>/dev/null | head -n "$TOPN" | while read -r pid ppid pcpu pmem st tm nlwp rss user comm; do
@@ -175,16 +202,18 @@ if [ "$EMIT_PROCESSES" = "1" ]; then
       if (n == 3) secs = t[1]*3600 + t[2]*60 + t[3]
       else secs = t[1]*60 + t[2]
       ms = (days*86400 + secs) * 1000
+      rss_bytes = (rss_kb ~ /^[0-9]+$/) ? sprintf("%.0f", rss_kb*1024) : "0"
+      cum_ms = (tm != "") ? sprintf("%.0f", ms) : "0"
       printf "%s{\"pid\":%s,\"ppid\":%s,%s%s%s\"name\":\"%s\",%s%s%s%s\"cpu_percent\":%s,\"mem_percent\":%s,\"rss_bytes\":%s,\"threads\":%s,\"state\":\"%s\",\"cum_cpu_ms\":%s}",
         (count++ ? "," : ""), pid, ppid,
         number("uid", uid), number("gid", gid), text("user", user),
         esc(name),
         text("cmdline", cmd), text("cwd", cwd), text("exe", exe), text("parent_name", parent),
-        pcpu, pmem, rss_kb*1024, threads, st, ms
+        pcpu, pmem, rss_bytes, threads, st, cum_ms
     }')
   GPU_PROC_JSON=""
   if command -v nvidia-smi >/dev/null 2>&1; then
-    GPU_PROC_JSON=$(tmo nvidia-smi --query-compute-apps=gpu_uuid,pid,process_name,used_memory \
+    GPU_PROC_JSON=$(tmo_gpu nvidia-smi --query-compute-apps=gpu_uuid,pid,process_name,used_memory \
       --format=csv,noheader,nounits 2>/dev/null | awk -F', *' '
       function esc(s,   i,c,out) {
         out="";
@@ -216,15 +245,19 @@ if [ "$EX_CPU" = 1 ] || [ "$EX_MEM" = 1 ] || [ "$EX_DISK" = 1 ] || \
   echo ""
   if [ "$EX_HOST" = 1 ]; then
     echo "## host"
-    printf 'hostname=%s\n' "$(hostname 2>/dev/null | tr -d '\n')"
+    printf 'hostname=%s\n' "$(uname -n 2>/dev/null || hostname 2>/dev/null | tr -d '\n')"
     printf 'os=%s\n' "$( . /etc/os-release 2>/dev/null; printf '%s' "${PRETTY_NAME:-}" | tr -d '\n')"
     printf 'kernel=%s\n' "$(uname -r 2>/dev/null | tr -d '\n')"
     printf 'arch=%s\n' "$(uname -m 2>/dev/null | tr -d '\n')"
     printf 'cpu_model=%s\n' "$(awk -F': ' '/model name/{print $2; exit}' /proc/cpuinfo 2>/dev/null | tr -d '\n')"
     printf 'core_count=%s\n' "$(nproc 2>/dev/null || grep -c '^processor' /proc/cpuinfo)"
+    PHYS="$(lscpu -p=Core,Socket 2>/dev/null | grep -v '^#' | sort -u | wc -l | tr -d ' ')"
+    case "$PHYS" in ''|0|*[!0-9]*) PHYS="" ;; esac
+    [ -n "$PHYS" ] || PHYS="$(awk '/^core id/{c[$NF]++;} END{for (k in c) n++; print n+0}' /proc/cpuinfo 2>/dev/null)"
+    printf 'physical_cores=%s\n' "$PHYS"
     printf 'mem_total_bytes=%s\n' "$(awk '/^MemTotal:/{printf "%.0f", $2*1024}' /proc/meminfo)"
     printf 'uptime_secs=%s\n' "$(cut -d. -f1 /proc/uptime)"
-    printf 'gpu_models=%s\n' "$(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null | paste -sd'|' - | tr -d '\n')"
+    printf 'gpu_models=%s\n' "$(tmo_gpu nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null | paste -sd'|' - | tr -d '\n')"
   fi
   if [ "$EX_CPU" = 1 ]; then
     echo "## cpu_detail"
@@ -266,10 +299,13 @@ if [ "$EX_CPU" = 1 ] || [ "$EX_MEM" = 1 ] || [ "$EX_DISK" = 1 ] || \
     echo "## filesystems"
     tmo df -P -T -B1 2>/dev/null
   fi
-  if [ "$EX_GPU" = 1 ] && command -v nvidia-smi >/dev/null 2>&1; then
+  if [ "$EX_GPU" = 1 ] && [ "$SMI_DETAIL" = 1 ] && [ -n "$SMI_OUT" ]; then
     echo "## gpu_detail"
-    tmo nvidia-smi --query-gpu=index,power.draw,fan.speed,clocks.sm,clocks.mem,pstate,clocks_throttle_reasons.active \
-      --format=csv,noheader,nounits 2>/dev/null || true
+    printf '%s\n' "$SMI_OUT" | awk -F', *' '{
+      out=$1 "," $8 "," $9 "," $10 "," $11 "," $12;
+      for (i=13; i<=NF; i++) out=out "," $i;
+      print out
+    }'
   fi
   if [ "$EX_SLURM" = 1 ] && command -v sinfo >/dev/null 2>&1; then
     echo "## slurm_nodes"

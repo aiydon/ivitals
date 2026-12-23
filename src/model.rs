@@ -378,6 +378,9 @@ pub struct HostInfo {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cpu_model: Option<String>,
     pub core_count: usize,
+    /// Physical cores across all sockets (None on old records).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub physical_cores: Option<usize>,
     pub mem_total_bytes: u64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub boot_time_ms: Option<i64>,

@@ -133,6 +133,7 @@ impl Collector for LocalCollector {
             arch: Some(std::env::consts::ARCH.to_string()),
             cpu_model,
             core_count: self.sys.cpus().len(),
+            physical_cores: self.sys.physical_core_count(),
             mem_total_bytes: self.sys.total_memory(),
             boot_time_ms: uptime_secs.map(|up| ts_ms.saturating_sub((up as i64) * 1000)),
             uptime_secs,
