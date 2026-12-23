@@ -72,7 +72,6 @@ impl RateLimiter {
 pub struct Scheduler {
     tick_period: Duration,
     process_interval: Duration,
-    slow_threshold: Duration,
     servers: Vec<crate::config::Server>,
     collectors: HashMap<String, Box<dyn Collector>>,
     tx: mpsc::Sender<Record>,
@@ -88,7 +87,6 @@ impl Scheduler {
         Self {
             tick_period,
             process_interval: Duration::from_secs(cfg.global.process_interval_secs),
-            slow_threshold: tick_period / 2,
             servers: cfg
                 .servers
                 .iter()
@@ -109,14 +107,22 @@ impl Scheduler {
                 continue;
             };
             let tx = self.tx.clone();
-            let tick_period = self.tick_period;
+            let tick_period = server
+                .interval_secs
+                .map(Duration::from_secs)
+                .unwrap_or(self.tick_period);
             let process_interval = self.process_interval;
             let slow_threshold = if server.mode == Mode::WinRm {
                 // WinRM/PowerShell round trips are inherently slower than SSH
                 // ticks; warn only when a Windows call exceeds 20s.
-                self.slow_threshold.max(Duration::from_secs(20))
+                (tick_period / 2).max(Duration::from_secs(20))
             } else {
-                self.slow_threshold
+                tick_period / 2
+            };
+            let extras_budget_ms = if server.mode == Mode::WinRm {
+                15_000
+            } else {
+                20
             };
             let alias = server.alias.clone();
             tasks.spawn(async move {
@@ -127,6 +133,7 @@ impl Scheduler {
                     tick_period,
                     process_interval,
                     slow_threshold,
+                    extras_budget_ms,
                 )
                 .await;
             });
@@ -146,6 +153,7 @@ async fn run_server(
     tick_period: Duration,
     process_interval: Duration,
     slow_threshold: Duration,
+    extras_budget_ms: u64,
 ) {
     let mut rate = RateLimiter::default();
     let mut tick = interval(tick_period);
@@ -159,7 +167,7 @@ async fn run_server(
         tick_seconds += tick_period.as_secs();
 
         if tick_seconds >= next_host_at {
-            next_host_at += HOST_REFRESH_SECS;
+            next_host_at = tick_seconds + HOST_REFRESH_SECS;
             let (host, returned) = match tokio::task::spawn_blocking(move || {
                 let host = collector.host_info();
                 (host, collector)
@@ -183,7 +191,7 @@ async fn run_server(
 
         let with_processes = tick_seconds >= next_process_at;
         if with_processes {
-            next_process_at += process_interval.as_secs();
+            next_process_at = tick_seconds + process_interval.as_secs();
         }
 
         let t0 = Instant::now();
@@ -209,8 +217,12 @@ async fn run_server(
                     log::warn!("slow metrics tick for {alias}: {elapsed:?} > {slow_threshold:?}");
                 }
                 if let Some(ms) = sample.extras.extras_ms {
-                    if ms > 20 && rate.should_warn(&format!("extras_slow:{alias}"), WARN_WINDOW) {
-                        log::warn!("extras collection for {alias} took {ms} ms (>20 ms budget)");
+                    if u64::from(ms) > extras_budget_ms
+                        && rate.should_warn(&format!("extras_slow:{alias}"), WARN_WINDOW)
+                    {
+                        log::warn!(
+                            "extras collection for {alias} took {ms} ms (> {extras_budget_ms} ms budget)"
+                        );
                     }
                 }
                 if sample.extras.extras_errors.unwrap_or(0) > 0

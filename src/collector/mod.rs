@@ -24,12 +24,34 @@ pub enum CollectError {
     },
 }
 
+fn classify_remote(message: &str) -> &'static str {
+    let lower = message.to_ascii_lowercase();
+    if lower.starts_with("resolve ") {
+        return "dns_error";
+    }
+    if lower.starts_with("connect ") {
+        if lower.contains("timed out") {
+            return "connect_timeout";
+        }
+        if lower.contains("refused") {
+            return "port_closed";
+        }
+        if lower.contains("unreachable") || lower.contains("network") {
+            return "network_unreachable";
+        }
+    }
+    if lower.contains("auth as ") {
+        return "auth_failed";
+    }
+    "remote"
+}
+
 impl CollectError {
     pub fn kind(&self) -> &str {
         match self {
             CollectError::Io(_) => "io",
             CollectError::Parse(_) => "parse",
-            CollectError::Remote(_) => "remote",
+            CollectError::Remote(message) => classify_remote(message),
             CollectError::Classified { kind, .. } => kind,
         }
     }
@@ -38,6 +60,7 @@ impl CollectError {
     pub fn message(&self) -> String {
         match self {
             CollectError::Classified { message, .. } => message.clone(),
+            CollectError::Remote(message) => message.clone(),
             other => other.to_string(),
         }
     }

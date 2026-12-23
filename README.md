@@ -50,12 +50,13 @@ fs_space = true            # per-mount capacity/usage (statvfs / df)
 
 [[servers]]
 alias = "sustech"          # unique, used in file names
-mode = "remote"            # remote | local | inventory
+mode = "remote"            # remote | local | winrm | inventory
 ssh_host = "10.16.122.147" # required for remote (ssh config alias ok)
 ssh_user = "monitor"       # required for remote
 ssh_port = 7105            # optional; defaults to ssh config Port, else 22
 connect_timeout_secs = 5
 exec_timeout_secs = 15
+interval_secs = 15         # optional per-server metrics interval (default global)
 # Optional metadata for the dashboard inventory (ignored by the collector):
 enabled = true             # false = listed but not collected
 os = "linux"               # linux | windows

@@ -22,6 +22,7 @@ use std::time::{Duration, Instant};
 
 use chrono::DateTime;
 use chrono::Utc;
+use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
 use flate2::Compression;
 
@@ -266,20 +267,60 @@ fn compress_completed_days(data_dir: &Path) {
                 continue;
             }
             let gz = path.with_extension("jsonl.gz");
+            let tmp = path.with_extension("jsonl.gz.tmp");
+            // A previous compaction killed mid-write may leave a partial tmp.
+            let _ = fs::remove_file(&tmp);
             if gz.exists() {
-                log::warn!(
-                    "compactor: both raw and gzip exist, leaving {} untouched",
-                    path.display()
-                );
+                if path.exists() {
+                    let raw_m = fs::metadata(&path).and_then(|m| m.modified()).ok();
+                    let gz_m = fs::metadata(&gz).and_then(|m| m.modified()).ok();
+                    match (raw_m, gz_m) {
+                        (Some(r), Some(g)) if r > g => {
+                            // Raw gained records after the archive (out-of-order
+                            // clock or a crash during compaction): merge both.
+                            if let Err(error) = merge_gz_raw(&gz, &path, &tmp, &gz) {
+                                let _ = fs::remove_file(&tmp);
+                                log::warn!(
+                                    "compactor: merge {} + {} failed: {error}",
+                                    path.display(),
+                                    gz.display()
+                                );
+                            }
+                        }
+                        _ => {
+                            // Raw is the stale source of a completed archive.
+                            if let Err(error) = fs::remove_file(&path) {
+                                log::warn!(
+                                    "compactor: remove stale raw {} failed: {error}",
+                                    path.display()
+                                );
+                            }
+                        }
+                    }
+                }
                 continue;
             }
-            let tmp = path.with_extension("jsonl.gz.tmp");
             if let Err(error) = compress_one(&path, &tmp, &gz) {
                 let _ = fs::remove_file(&tmp);
                 log::warn!("compactor: {} failed: {error}", path.display());
             }
         }
     }
+}
+
+fn merge_gz_raw(gz: &Path, raw: &Path, tmp: &Path, dst: &Path) -> io::Result<()> {
+    let mut decoder = GzDecoder::new(BufReader::new(File::open(gz)?));
+    let output = File::create(tmp)?;
+    let mut encoder = GzEncoder::new(BufWriter::new(output), Compression::new(GZIP_LEVEL));
+    io::copy(&mut decoder, &mut encoder)?;
+    io::copy(&mut BufReader::new(File::open(raw)?), &mut encoder)?;
+    let mut writer = encoder.finish()?;
+    writer.flush()?;
+    drop(writer);
+    fs::rename(tmp, dst)?;
+    fs::remove_file(raw)?;
+    log::info!("compactor: merged {} into {}", raw.display(), gz.display());
+    Ok(())
 }
 
 fn compress_one(src: &Path, tmp: &Path, dst: &Path) -> io::Result<()> {
@@ -336,6 +377,30 @@ mod tests {
             .read_to_string(&mut decoded)
             .unwrap();
         assert_eq!(decoded, payload);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn merge_gz_raw_preserves_old_and_new_lines() {
+        let dir = std::env::temp_dir().join(format!("ivitals-merge-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let raw = dir.join("a.jsonl");
+        let gz = dir.join("a.jsonl.gz");
+        let tmp = dir.join("a.jsonl.gz.tmp");
+        // Old archive has first line; raw has a later out-of-order line.
+        fs::write(&raw, "{\"a\":1}\n").unwrap();
+        compress_one(&raw, &tmp, &gz).unwrap();
+        fs::write(&raw, "{\"a\":2}\n").unwrap();
+        merge_gz_raw(&gz, &raw, &tmp, &gz).unwrap();
+        assert!(!raw.exists());
+        assert!(!tmp.exists());
+        let mut decoded = String::new();
+        use std::io::Read;
+        flate2::read::GzDecoder::new(File::open(&gz).unwrap())
+            .read_to_string(&mut decoded)
+            .unwrap();
+        assert_eq!(decoded, "{\"a\":1}\n{\"a\":2}\n");
         let _ = fs::remove_dir_all(&dir);
     }
 

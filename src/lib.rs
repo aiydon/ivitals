@@ -2,7 +2,8 @@
 //!
 //! Collects resource metrics and process snapshots from a local host and SSH
 //! remote hosts on a fixed interval, writing date-partitioned JSONL files.
-//! No web UI, no alerting, no hot reload: record data only.
+//! The collector has no hot reload and records data only; the read-only
+//! dashboard lives in `dashboard/` and consumes these files separately.
 //!
 //! Modules are introduced incrementally:
 //! - [`config`] — TOML configuration schema, path resolution, validation

@@ -10,9 +10,8 @@
 //! - unreachable / auth failure -> Err, tick skipped (scheduler warns
 //!   rate-limited);
 //! - invalid JSON on stdout    -> Err, tick skipped;
-//! - no password material in the config: publickey auth only — ssh-agent
-//!   first, then the optional `ssh_key` file, then default `~/.ssh/id_*`
-//!   (BatchMode semantics).
+//! - auth prefers ssh-agent/public keys, with an optional password-file
+//!   fallback (`ssh_password_file`); secrets never live in config.toml.
 
 use std::collections::BTreeMap;
 use std::io::Read;

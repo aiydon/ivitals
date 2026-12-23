@@ -34,6 +34,9 @@ pub struct Server {
     pub connect_timeout_secs: u64,
     #[serde(default = "default_exec_timeout")]
     pub exec_timeout_secs: u64,
+    /// Per-server metrics interval override (seconds). Defaults to global interval.
+    #[serde(default)]
+    pub interval_secs: Option<u64>,
 
     /// Disabled servers stay in the inventory/config but are not collected.
     #[serde(default = "default_enabled")]
@@ -267,6 +270,11 @@ impl Config {
                     "alias {} must match [a-zA-Z0-9_-]+ (used in file names)",
                     s.alias
                 );
+            }
+            if let Some(interval) = s.interval_secs {
+                if !(2..=3600).contains(&interval) {
+                    bail!("server {} interval_secs must be 2..=3600", s.alias);
+                }
             }
             if s.mode == Mode::WinRm && s.enabled {
                 if s.ssh_host.as_deref().unwrap_or("").is_empty() {

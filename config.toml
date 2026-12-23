@@ -215,6 +215,7 @@ note = "当前运行 ivitals 的主机（10.16.71.12）"
 [[servers]]
 alias = "mb1001-r1-22-228"
 mode = "winrm"
+interval_secs = 15
 enabled = true
 ssh_host = "10.16.22.228"
 winrm_user = "Administrator"
@@ -238,6 +239,7 @@ note = "Windows"
 [[servers]]
 alias = "mb1001-r1-26-126"
 mode = "winrm"
+interval_secs = 15
 enabled = true
 ssh_host = "10.16.26.126"
 winrm_user = "Administrator"
@@ -260,6 +262,7 @@ note = "Windows Server 2025"
 [[servers]]
 alias = "mb1001-r1-123-225"
 mode = "winrm"
+interval_secs = 15
 enabled = true
 ssh_host = "10.16.123.225"
 winrm_user = "Administrator"
@@ -280,6 +283,7 @@ note = "Windows"
 [[servers]]
 alias = "mb1001-r1-123-191"
 mode = "winrm"
+interval_secs = 15
 enabled = true
 ssh_host = "10.16.123.191"
 winrm_user = "Administrator"
@@ -301,6 +305,7 @@ note = "Windows"
 [[servers]]
 alias = "mb1001-r2-86-105"
 mode = "winrm"
+interval_secs = 15
 enabled = true
 ssh_host = "10.16.86.105"
 winrm_user = "Administrator"
@@ -323,6 +328,7 @@ note = "Windows"
 [[servers]]
 alias = "mb1001-r2-98-23"
 mode = "winrm"
+interval_secs = 15
 enabled = true
 ssh_host = "10.16.98.23"
 winrm_user = "Administrator"
@@ -345,6 +351,7 @@ note = "Windows"
 [[servers]]
 alias = "mb1001-r2-52-28"
 mode = "winrm"
+interval_secs = 15
 enabled = true
 ssh_host = "10.16.52.28"
 winrm_user = "Administrator"
@@ -368,6 +375,7 @@ note = "Windows"
 [[servers]]
 alias = "mb1001-r2-99-248"
 mode = "winrm"
+interval_secs = 15
 enabled = true
 ssh_host = "10.16.99.248"
 winrm_user = "Administrator"
@@ -388,6 +396,7 @@ note = "Windows"
 [[servers]]
 alias = "zdzx-18-26"
 mode = "winrm"
+interval_secs = 15
 enabled = true
 ssh_host = "172.18.18.26"
 winrm_user = "Administrator"
@@ -405,6 +414,7 @@ note = "Windows Server 2019"
 [[servers]]
 alias = "ljz-172-18-4-47"
 mode = "winrm"
+interval_secs = 15
 enabled = true
 ssh_host = "172.18.4.47"
 winrm_user = "Administrator"
