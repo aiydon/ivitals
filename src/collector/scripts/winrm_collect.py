@@ -140,6 +140,11 @@ $fs = @(Get-CimInstance Win32_LogicalDisk -Filter "DriveType=3")
 GPU_PS = r'''
 $ErrorActionPreference = 'Stop'
 $smi = Get-Command nvidia-smi -ErrorAction SilentlyContinue
+if (-not $smi) {
+  foreach ($p in @("$env:SystemRoot\System32\nvidia-smi.exe", "$env:ProgramFiles\NVIDIA Corporation\NVSMI\nvidia-smi.exe")) {
+    if (Test-Path $p) { $smi = [pscustomobject]@{ Source = $p }; break }
+  }
+}
 $gpuOk = $false
 $gpuErr = ''
 $gpuLines = @()
@@ -163,6 +168,11 @@ $os = Get-CimInstance Win32_OperatingSystem
 $cs = Get-CimInstance Win32_ComputerSystem
 $cpus = @(Get-CimInstance Win32_Processor)
 $smi = Get-Command nvidia-smi -ErrorAction SilentlyContinue
+if (-not $smi) {
+  foreach ($p in @("$env:SystemRoot\System32\nvidia-smi.exe", "$env:ProgramFiles\NVIDIA Corporation\NVSMI\nvidia-smi.exe")) {
+    if (Test-Path $p) { $smi = [pscustomobject]@{ Source = $p }; break }
+  }
+}
 $gpus = @()
 if ($smi) {
   try { $gpus = @(& $smi.Source --query-gpu=name --format=csv,noheader,nounits 2>$null) } catch {}
@@ -228,7 +238,7 @@ $rows = foreach ($p in $procs) {
     pid = $pid2; ppid = [int]$p.ParentProcessId; name = [string]$p.Name; user = '';
     cmdline = [string]$p.CommandLine; exe = [string]$p.ExecutablePath; parent_name = $parent;
     cpu_percent = $cpu; mem_percent = $memPct; rss_bytes = [int64]$p.WorkingSetSize; threads = [int]$p.ThreadCount;
-    state = 'R'; cum_cpu_ms = $cum; start_time_ms = $start
+    cum_cpu_ms = $cum; start_time_ms = $start
   }
 }
 $top = @($rows | Sort-Object @{Expression={$_.cpu_percent};Descending=$true}, @{Expression={$_.mem_percent};Descending=$true} | Select-Object -First __TOPN__)
@@ -247,6 +257,11 @@ foreach ($p in $procs) {
 }
 foreach ($r in $top) { if ($owners.ContainsKey([int]$r.pid)) { $r.user = $owners[[int]$r.pid] } }
 $smi = Get-Command nvidia-smi -ErrorAction SilentlyContinue
+if (-not $smi) {
+  foreach ($p in @("$env:SystemRoot\System32\nvidia-smi.exe", "$env:ProgramFiles\NVIDIA Corporation\NVSMI\nvidia-smi.exe")) {
+    if (Test-Path $p) { $smi = [pscustomobject]@{ Source = $p }; break }
+  }
+}
 $gpuApps = @(); $gpuIds = @()
 if ($smi) {
   try {
@@ -293,11 +308,8 @@ def metrics(args):
     gpu_err = str(raw.get("gpu_err") or "")
     gpu_lines = [str(x) for x in as_list(raw.get("gpu_lines")) if str(x).strip()]
     if gpu_ok and gpu_lines:
-        try:
-            return build_metrics(args, started, raw, total_bytes, used, available, logical, cores,
-                                 global_pct, queue_len, histogram, gpu_lines)
-        except Exception:
-            raise
+        return build_metrics(args, started, raw, total_bytes, used, available, logical, cores,
+                             global_pct, queue_len, histogram, gpu_lines)
     if not gpu_ok and gpu_err:
         gpu = {"state": "error", "message": gpu_err[:200]}
     else:
