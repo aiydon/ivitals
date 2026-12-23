@@ -10,10 +10,13 @@ config.toml only stores the file path). Output is a single JSON object
 matching the ivitals schema (extras flattened at top level).
 """
 import argparse
+import base64
 import json
 import os
+import socket
 import sys
 import time
+import zlib
 
 try:
     import winrm
@@ -66,7 +69,20 @@ def make_session(args, timeout):
 
 
 def run_ps_with_session(session, script):
-    res = session.run_ps(script)
+    # Windows cmd.exe limits the encoded command to ~8191 chars. Compress the
+    # PowerShell script and send a tiny decompressor wrapper instead of the
+    # full UTF-16/base64 script.
+    comp = zlib.compressobj(9, zlib.DEFLATED, -15)
+    raw = comp.compress(script.encode("utf-8")) + comp.flush()
+    payload = base64.b64encode(raw).decode("ascii")
+    wrapper = (
+        "$d=[Convert]::FromBase64String('" + payload + "');"
+        "$m=[IO.MemoryStream]::new($d);"
+        "$g=[IO.Compression.DeflateStream]::new($m,[IO.Compression.CompressionMode]::Decompress);"
+        "$r=[IO.StreamReader]::new($g);"
+        "$c=$r.ReadToEnd();$r.Close();Invoke-Expression $c"
+    )
+    res = session.run_ps(wrapper)
     out = res.std_out.decode("utf-8-sig", "replace").strip()
     err = res.std_err.decode("utf-8-sig", "replace").strip()
     if res.status_code != 0:
@@ -84,13 +100,23 @@ METRICS_PS = r'''
 $ErrorActionPreference = 'Stop'
 $os = Get-CimInstance Win32_OperatingSystem
 $cs = Get-CimInstance Win32_ComputerSystem
-$perfCpu = @(Get-CimInstance Win32_PerfFormattedData_Counters_ProcessorInformation)
+$perfCpu = @(Get-CimInstance Win32_PerfFormattedData_Counters_ProcessorInformation -ErrorAction SilentlyContinue)
 $cores = @($perfCpu | Where-Object { $_.Name -match '^\d+,\d+$' } | Sort-Object { $p = $_.Name -split ','; [int]$p[0] * 10000 + [int]$p[1] } | ForEach-Object { [double]$_.PercentProcessorTime })
-$memPerf = Get-CimInstance Win32_PerfFormattedData_PerfOS_Memory
+$cpuFallback = 0.0
+if ($cores.Count -eq 0) {
+  $logical = [int]$cs.NumberOfLogicalProcessors
+  $snap = @{}
+  Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessId -ne 0 -and $_.Name -ne 'System Idle Process' } | ForEach-Object { $snap[[int]$_.ProcessId] = [int64]$_.UserModeTime + [int64]$_.KernelModeTime }
+  $sw = [Diagnostics.Stopwatch]::StartNew(); Start-Sleep -Milliseconds 500; $sw.Stop()
+  $delta = 0
+  Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessId -ne 0 -and $_.Name -ne 'System Idle Process' } | ForEach-Object { $k = [int]$_.ProcessId; if ($snap.ContainsKey($k)) { $now = [int64]$_.UserModeTime + [int64]$_.KernelModeTime; if ($now -gt $snap[$k]) { $delta += $now - $snap[$k] } } }
+  if ($sw.ElapsedMilliseconds -gt 0) { $cpuFallback = [Math]::Min(100.0, ($delta / 10000.0) / ($sw.ElapsedMilliseconds * [Math]::Max(1, $logical)) * 100.0) }
+}
+$memPerf = Get-CimInstance Win32_PerfFormattedData_PerfOS_Memory -ErrorAction SilentlyContinue
 $sysPerf = Get-CimInstance Win32_PerfFormattedData_PerfOS_System -ErrorAction SilentlyContinue
 $pagefiles = @(Get-CimInstance Win32_PageFileUsage -ErrorAction SilentlyContinue)
-$disks = @(Get-CimInstance Win32_PerfFormattedData_PerfDisk_PhysicalDisk | Where-Object { $_.Name -ne '_Total' })
-$nets = @(Get-CimInstance Win32_PerfFormattedData_Tcpip_NetworkInterface | Where-Object { $_.Name -notmatch 'Loopback|isatap|Teredo|Pseudo|WAN Miniport' })
+$disks = @(Get-CimInstance Win32_PerfFormattedData_PerfDisk_PhysicalDisk -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne '_Total' })
+$nets = @(Get-CimInstance Win32_PerfFormattedData_Tcpip_NetworkInterface -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch 'Loopback|isatap|Teredo|Pseudo|WAN Miniport' })
 $tcp = Get-CimInstance Win32_PerfFormattedData_Tcpip_TCPv4 -ErrorAction SilentlyContinue | Select-Object -First 1
 $fs = @(Get-CimInstance Win32_LogicalDisk -Filter "DriveType=3")
 [pscustomobject]@{
@@ -98,6 +124,7 @@ $fs = @(Get-CimInstance Win32_LogicalDisk -Filter "DriveType=3")
   free_kb = [int64]$os.FreePhysicalMemory
   logical = [int]$cs.NumberOfLogicalProcessors
   cores = @($cores)
+  cpu_fallback = [double]$cpuFallback
   queue_len = [double]$sysPerf.ProcessorQueueLength
   cache = [int64]$memPerf.CacheBytes
   page_alloc_mb = [int64](($pagefiles | Measure-Object -Property AllocatedBaseSize -Sum).Sum)
@@ -159,16 +186,38 @@ $ErrorActionPreference = 'Stop'
 $logical = [int](Get-CimInstance Win32_ComputerSystem).NumberOfLogicalProcessors
 $totalMem = [int64](Get-CimInstance Win32_OperatingSystem).TotalVisibleMemorySize * 1024
 $perf = @{}
-Get-CimInstance Win32_PerfFormattedData_PerfProc_Process | ForEach-Object {
-  if ($_.IDProcess -gt 0) { $perf[[int]$_.IDProcess] = [double]$_.PercentProcessorTime }
+$perfOk = $false
+try {
+  Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -ErrorAction Stop | ForEach-Object {
+    if ($_.IDProcess -gt 0) { $perf[[int]$_.IDProcess] = [double]$_.PercentProcessorTime }
+  }
+  $perfOk = $true
+} catch {}
+$cpuDelta = @{}
+if (-not $perfOk) {
+  $procs0 = @(Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne 0 -and $_.Name -ne 'System Idle Process' })
+  $before = @{}
+  foreach ($p in $procs0) { $before[[int]$p.ProcessId] = [int64]$p.UserModeTime + [int64]$p.KernelModeTime }
+  $sw = [Diagnostics.Stopwatch]::StartNew(); Start-Sleep -Milliseconds 500; $sw.Stop()
+  $procs0 = @(Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne 0 -and $_.Name -ne 'System Idle Process' })
+  foreach ($p in $procs0) {
+    $k = [int]$p.ProcessId
+    if ($before.ContainsKey($k) -and $sw.ElapsedMilliseconds -gt 0) {
+      $now = [int64]$p.UserModeTime + [int64]$p.KernelModeTime
+      if ($now -gt $before[$k]) {
+        $cpuDelta[$k] = [Math]::Round((($now - $before[$k]) / 10000.0) / ($sw.ElapsedMilliseconds * [Math]::Max(1, $logical)) * 100.0, 1)
+      }
+    }
+  }
 }
-$procs = @(Get-CimInstance Win32_Process)
+$procs = @(Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne 0 -and $_.Name -ne 'System Idle Process' })
 $map = @{}
 foreach ($p in $procs) { $map[[int]$p.ProcessId] = [string]$p.Name }
 $rows = foreach ($p in $procs) {
   $pid2 = [int]$p.ProcessId
   $cpu = 0.0
   if ($perf.ContainsKey($pid2)) { $cpu = [Math]::Round([double]$perf[$pid2] / [Math]::Max(1, $logical), 1) }
+  elseif ($cpuDelta.ContainsKey($pid2)) { $cpu = [double]$cpuDelta[$pid2] }
   $memPct = if ($totalMem -gt 0) { [Math]::Round(($p.WorkingSetSize / $totalMem) * 100, 1) } else { 0.0 }
   $cum = [int64](($p.UserModeTime + $p.KernelModeTime) / 10000)
   $start = 0
@@ -233,8 +282,7 @@ def metrics(args):
     if cores:
         global_pct = sum(cores) / len(cores)
     else:
-        total_cpu = as_float(raw.get("total_cpu"), 0.0) or 0.0
-        global_pct = max(0.0, min(100.0, total_cpu / max(1, logical)))
+        global_pct = max(0.0, min(100.0, as_float(raw.get("cpu_fallback"), 0.0) or 0.0))
     queue_len = as_float(raw.get("queue_len"), 0.0) or 0.0
 
     histogram = [0] * 10
@@ -540,6 +588,7 @@ def main():
     parser.add_argument("--topn", type=int, default=50)
     parser.add_argument("--timeout", type=int, default=30)
     args = parser.parse_args()
+    socket.setdefaulttimeout(max(5, args.timeout))
     try:
         if args.kind == "metrics":
             out = metrics(args)

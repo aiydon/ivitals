@@ -72,6 +72,9 @@ pub struct Server {
     pub winrm_port: Option<u16>,
     #[serde(default)]
     pub winrm_password_file: Option<String>,
+    /// Per-operation WinRM helper timeout (seconds); default 45.
+    #[serde(default)]
+    pub winrm_timeout_secs: Option<u64>,
 }
 
 fn default_enabled() -> bool {
@@ -280,6 +283,9 @@ impl Config {
                 }
                 if s.winrm_port == Some(0) {
                     bail!("winrm server {} has invalid winrm_port 0", s.alias);
+                }
+                if s.winrm_timeout_secs == Some(0) {
+                    bail!("winrm server {} has invalid winrm_timeout_secs 0", s.alias);
                 }
             }
             if s.mode == Mode::Remote && s.enabled {

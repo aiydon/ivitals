@@ -21,7 +21,7 @@ use tokio::task::JoinSet;
 use tokio::time::{interval, MissedTickBehavior};
 
 use crate::collector::Collector;
-use crate::config::Config;
+use crate::config::{Config, Mode};
 use crate::model::Record;
 
 const WARN_WINDOW: Duration = Duration::from_secs(60);
@@ -91,7 +91,13 @@ impl Scheduler {
             let tx = self.tx.clone();
             let tick_period = self.tick_period;
             let process_interval = self.process_interval;
-            let slow_threshold = self.slow_threshold;
+            let slow_threshold = if server.mode == Mode::WinRm {
+                // WinRM/PowerShell round trips are inherently slower than SSH
+                // ticks; warn only when a Windows call exceeds 20s.
+                self.slow_threshold.max(Duration::from_secs(20))
+            } else {
+                self.slow_threshold
+            };
             let alias = server.alias.clone();
             tasks.spawn(async move {
                 run_server(

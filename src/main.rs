@@ -115,7 +115,7 @@ async fn run(cfg: Config) -> anyhow::Result<()> {
                         &user,
                         &password_file,
                         &python,
-                        server.exec_timeout_secs,
+                        server.winrm_timeout_secs.unwrap_or(45),
                         cfg.global.top_n_processes,
                     )),
                 );
