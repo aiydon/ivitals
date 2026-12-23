@@ -2191,7 +2191,7 @@ tbody tr:hover {
 
 .neofetch {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: 250px minmax(0, 1fr);
   gap: 0;
   align-items: stretch;
   margin-bottom: 16px;
@@ -2204,7 +2204,8 @@ tbody tr:hover {
 .neofetch-logo {
   display: flex;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: center;
+  width: 250px;
   padding: 0 18px 0 0;
   border-right: 1px solid var(--border);
   min-width: 0;
@@ -2212,8 +2213,9 @@ tbody tr:hover {
 
 .ascii-logo {
   margin: 0;
-  width: 44ch;
-  overflow: hidden;
+  width: auto;
+  max-width: 100%;
+  overflow: visible;
   font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas,
     "Liberation Mono", monospace;
   font-size: 8.5px;

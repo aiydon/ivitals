@@ -55,21 +55,16 @@ function Stat({
   );
 }
 
-const ASCII_WIDTH = 44;
 const ASCII_HEIGHT = 20;
 
-function centerArt(lines: string[], width = ASCII_WIDTH, height = ASCII_HEIGHT): string[] {
-  const padded = lines.map((line) => {
-    const visible = line.replace(/\$\d/g, "");
-    const left = Math.max(0, Math.floor((width - visible.length) / 2));
-    return " ".repeat(left) + line + " ".repeat(Math.max(0, width - left - visible.length));
-  });
-  const top = Math.max(0, Math.floor((height - padded.length) / 2));
-  const bottom = Math.max(0, height - padded.length - top);
+/** Pad only vertically; never shift individual lines horizontally. */
+function padArtHeight(lines: string[], height = ASCII_HEIGHT): string[] {
+  const top = Math.max(0, Math.floor((height - lines.length) / 2));
+  const bottom = Math.max(0, height - lines.length - top);
   return [
-    ...Array.from({ length: top }, () => " ".repeat(width)),
-    ...padded,
-    ...Array.from({ length: bottom }, () => " ".repeat(width)),
+    ...Array.from({ length: top }, () => ""),
+    ...lines,
+    ...Array.from({ length: bottom }, () => ""),
   ];
 }
 
@@ -94,7 +89,7 @@ function AsciiLogo({ os }: { os: string }) {
           ? "fedora"
           : "linux";
   const spec = ASCII_LOGOS[kind] ?? ASCII_LOGOS.linux;
-  const lines = centerArt(spec.lines);
+  const lines = padArtHeight(spec.lines);
   return (
     <pre className="ascii-logo" style={{ color: spec.lineColor }} aria-hidden="true">
       {lines.map((line, lineIndex) => {
