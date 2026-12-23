@@ -175,7 +175,6 @@ pub struct Global {
     pub interval_secs: u64,
     pub process_interval_secs: u64,
     pub top_n_processes: usize,
-    pub retention_days: u64,
     pub data_dir: String,
     pub log_level: String,
     /// Python interpreter that has pywinrm installed (WinRM collector).
@@ -189,7 +188,6 @@ impl Default for Global {
             interval_secs: 5,
             process_interval_secs: 60,
             top_n_processes: 20,
-            retention_days: 0,
             data_dir: "data".into(),
             log_level: "info".into(),
             winrm_python: None,
@@ -337,7 +335,6 @@ schema_version = 2
 interval_secs = 5
 process_interval_secs = 60
 top_n_processes = 20
-retention_days = 0
 data_dir = "data"
 log_level = "info"
 

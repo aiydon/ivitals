@@ -8,7 +8,7 @@
 //! - [`config`] — TOML configuration schema, path resolution, validation
 //! - [`model`] — stable core schema plus flat, extensible extras
 //! - [`collector`] — local (sysinfo/NVML) and remote (ssh2 + embedded script)
-//! - [`storage`] — single-writer thread, UTC date-partitioned files, retention
+//! - [`storage`] — single-writer thread, UTC date-partitioned files, compression
 //! - [`scheduler`] — two-worker tokio tick loop with rate-limited warnings
 
 /// Data schema version written into every record.

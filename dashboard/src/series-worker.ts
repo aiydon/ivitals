@@ -6,6 +6,7 @@
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { createInterface } from "node:readline";
+import { createGunzip } from "node:zlib";
 import { parentPort } from "node:worker_threads";
 
 import type { DataGap, GpuInfo, GpuTrack, SeriesPoint } from "./shared/types";
@@ -125,7 +126,9 @@ async function scanFile(
   },
   meta: ScanMeta,
 ): Promise<boolean> {
-  const stream = createReadStream(path, { encoding: "utf8" });
+  const stream = path.endsWith(".gz")
+    ? createReadStream(path).pipe(createGunzip())
+    : createReadStream(path, { encoding: "utf8" });
   const rl = createInterface({ input: stream, crlfDelay: Infinity });
   let lines = 0;
   try {

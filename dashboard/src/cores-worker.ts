@@ -7,6 +7,7 @@
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { createInterface } from "node:readline";
+import { createGunzip } from "node:zlib";
 import { parentPort } from "node:worker_threads";
 
 import type { CoreFrame, DataGap } from "./shared/types";
@@ -44,7 +45,9 @@ async function scanFile(
   global: GlobalCores,
   counters: { samples: number; malformed: number; warnings: string[]; stop: boolean },
 ): Promise<boolean> {
-  const stream = createReadStream(path, { encoding: "utf8" });
+  const stream = path.endsWith(".gz")
+    ? createReadStream(path).pipe(createGunzip())
+    : createReadStream(path, { encoding: "utf8" });
   const rl = createInterface({ input: stream, crlfDelay: Infinity });
   let lines = 0;
   try {

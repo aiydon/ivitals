@@ -33,7 +33,6 @@ export interface MetaResponse {
   configPath: string;
   intervalSecs: number;
   processIntervalSecs: number;
-  retentionDays: number;
   dates: string[];
   servers: ServerInfo[];
   warnings: string[];

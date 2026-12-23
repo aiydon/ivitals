@@ -6,7 +6,7 @@
 //! - the date is derived from each record's own `ts_ms` (UTC), so crossing
 //!   UTC midnight flushes and closes the old day's files and opens the new
 //!   day's — a single writer thread owns all open files;
-//! - flushes every 30 s or every 200 records, whichever comes first;
+//! - flushes every 5 s or every 32 records, whichever comes first;
 //! - when the channel closes (Ctrl-C drops the sender) the writer drains
 //!   the backlog, flushes everything, and exits;
 //! - a disk write error is logged with a running count; ten consecutive
@@ -14,24 +14,24 @@
 
 use std::collections::HashMap;
 use std::fs::{self, File};
-use std::io::{self, BufWriter, Write};
-use std::path::PathBuf;
+use std::io::{self, BufReader, BufWriter, Write};
+use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use chrono::DateTime;
 use chrono::Utc;
+use flate2::write::GzEncoder;
+use flate2::Compression;
 
 use crate::model::Record;
 
 const FLUSH_INTERVAL: Duration = Duration::from_secs(5);
 const FLUSH_RECORDS: u64 = 32;
 const MAX_CONSECUTIVE_FAILURES: u32 = 10;
-const PRUNE_INTERVAL: Duration = Duration::from_secs(24 * 3600);
-const SPACE_CHECK_INTERVAL: Duration = Duration::from_secs(30 * 60);
-const LOW_SPACE_BYTES: u64 = 10 * 1024 * 1024 * 1024;
-const LOW_SPACE_PERCENT: f64 = 5.0;
+const COMPRESS_INTERVAL: Duration = Duration::from_secs(3600);
+const GZIP_LEVEL: u32 = 6;
 
 /// UTC date directory name (`YYYY-MM-DD`) for a record timestamp.
 ///
@@ -59,66 +59,6 @@ fn parse_date_dir(name: &str) -> Option<chrono::NaiveDate> {
     chrono::NaiveDate::parse_from_str(name, "%Y-%m-%d").ok()
 }
 
-/// Deletes whole `{data_dir}/{YYYY-MM-DD}` directories whose date is
-/// strictly older than `now - retention_days` (UTC). `retention_days == 0`
-/// disables deletion (keep all history).
-///
-/// Only directories whose name is a strict, valid date are candidates;
-/// everything else (other directories, stray files) is left untouched.
-/// Returns the number of directories removed. `now` is injected so the
-/// policy is unit-testable without a clock.
-pub fn prune(
-    data_dir: &std::path::Path,
-    retention_days: u32,
-    now: DateTime<Utc>,
-) -> io::Result<u32> {
-    prune_excluding(
-        data_dir,
-        retention_days,
-        now,
-        &std::collections::HashSet::new(),
-    )
-}
-
-/// Same as [`prune`], but never removes an open date directory or today's
-/// directory. The writer owns those files; unlinking them on Linux would
-/// keep the fd valid but make the data disappear on restart.
-pub fn prune_excluding(
-    data_dir: &std::path::Path,
-    retention_days: u32,
-    now: DateTime<Utc>,
-    skip: &std::collections::HashSet<String>,
-) -> io::Result<u32> {
-    if retention_days == 0 {
-        return Ok(0);
-    }
-    let cutoff = now.date_naive() - chrono::Duration::days(retention_days as i64);
-    let today = now.date_naive().format("%Y-%m-%d").to_string();
-    let mut removed = 0u32;
-    if !data_dir.exists() {
-        return Ok(0);
-    }
-    for entry in fs::read_dir(data_dir)? {
-        let entry = entry?;
-        let name = entry.file_name();
-        let name = name.to_string_lossy();
-        let Some(date) = parse_date_dir(&name) else {
-            continue;
-        };
-        if date < cutoff && name != today && !skip.contains(name.as_ref()) && entry.path().is_dir()
-        {
-            match fs::remove_dir_all(entry.path()) {
-                Ok(()) => {
-                    removed += 1;
-                    log::info!("retention: removed expired date dir {name}");
-                }
-                Err(e) => log::warn!("retention: failed to remove {name}: {e}"),
-            }
-        }
-    }
-    Ok(removed)
-}
-
 struct OpenFile {
     date: String,
     writer: BufWriter<File>,
@@ -126,7 +66,6 @@ struct OpenFile {
 
 struct Storage {
     data_dir: PathBuf,
-    retention_days: u32,
     /// (alias, kind) -> file currently open, tagged with the UTC date it
     /// was opened for so day changes force a roll.
     files: HashMap<(String, &'static str), OpenFile>,
@@ -137,23 +76,14 @@ struct Storage {
 }
 
 impl Storage {
-    fn new(data_dir: PathBuf, retention_days: u32) -> Self {
+    fn new(data_dir: PathBuf) -> Self {
         Self {
             data_dir,
-            retention_days,
             files: HashMap::new(),
             since_flush: Instant::now(),
             unflushed: 0,
             fail_streak: 0,
             flush_fail_streak: 0,
-        }
-    }
-
-    fn prune(&self) {
-        let open: std::collections::HashSet<String> =
-            self.files.values().map(|f| f.date.clone()).collect();
-        if let Err(e) = prune_excluding(&self.data_dir, self.retention_days, Utc::now(), &open) {
-            log::warn!("retention prune failed: {e}");
         }
     }
 
@@ -247,33 +177,8 @@ impl Storage {
     }
 }
 
-#[cfg(unix)]
-fn free_space(path: &std::path::Path) -> Option<(u64, u64)> {
-    use std::ffi::CString;
-    use std::os::unix::ffi::OsStrExt;
-    let c_path = CString::new(path.as_os_str().as_bytes()).ok()?;
-    let mut st: libc::statvfs = unsafe { std::mem::zeroed() };
-    if unsafe { libc::statvfs(c_path.as_ptr(), &mut st) } != 0 {
-        return None;
-    }
-    let block = if st.f_frsize > 0 {
-        st.f_frsize
-    } else {
-        st.f_bsize
-    } as u64;
-    Some((st.f_bavail as u64 * block, st.f_blocks as u64 * block))
-}
-
-#[cfg(not(unix))]
-fn free_space(_path: &std::path::Path) -> Option<(u64, u64)> {
-    None
-}
-
-fn run(rx: mpsc::Receiver<Record>, data_dir: PathBuf, retention_days: u32) {
-    let mut store = Storage::new(data_dir, retention_days);
-    store.prune();
-    let mut last_prune = Instant::now();
-    let mut last_space_check = Instant::now();
+fn run(rx: mpsc::Receiver<Record>, data_dir: PathBuf) {
+    let mut store = Storage::new(data_dir);
     'drain: loop {
         match rx.recv_timeout(Duration::from_millis(100)) {
             Ok(rec) => {
@@ -312,26 +217,6 @@ fn run(rx: mpsc::Receiver<Record>, data_dir: PathBuf, retention_days: u32) {
                 }
             }
         }
-        if last_prune.elapsed() >= PRUNE_INTERVAL {
-            last_prune = Instant::now();
-            store.prune();
-        }
-        if last_space_check.elapsed() >= SPACE_CHECK_INTERVAL {
-            last_space_check = Instant::now();
-            if let Some((free, total)) = free_space(&store.data_dir) {
-                if total > 0 {
-                    let pct = (free as f64 / total as f64) * 100.0;
-                    if free < LOW_SPACE_BYTES || pct < LOW_SPACE_PERCENT {
-                        log::warn!(
-                            "data volume low on space at {}: {:.1} GiB free ({:.1}%)",
-                            store.data_dir.display(),
-                            free as f64 / 1_073_741_824.0,
-                            pct
-                        );
-                    }
-                }
-            }
-        }
     }
     // Final drain: flush everything so the last line on disk is complete.
     if let Err(e) = store.flush_all() {
@@ -339,16 +224,91 @@ fn run(rx: mpsc::Receiver<Record>, data_dir: PathBuf, retention_days: u32) {
     }
 }
 
+/// Spawns the background compactor. It gzip-compresses completed UTC date
+/// directories (anything older than today) and leaves the live day raw for
+/// low-latency tail reads. Runs once at startup and then hourly.
+pub fn spawn_compactor(data_dir: PathBuf) -> JoinHandle<()> {
+    std::thread::Builder::new()
+        .name("ivitals-compactor".into())
+        .spawn(move || loop {
+            compress_completed_days(&data_dir);
+            std::thread::sleep(COMPRESS_INTERVAL);
+        })
+        .expect("spawn compactor thread")
+}
+
+fn compress_completed_days(data_dir: &Path) {
+    let Ok(entries) = fs::read_dir(data_dir) else {
+        return;
+    };
+    let today = Utc::now().date_naive();
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    for entry in entries.flatten() {
+        if !entry.path().is_dir() {
+            continue;
+        }
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if let Some(date) = parse_date_dir(&name) {
+            if date < today {
+                dirs.push(entry.path());
+            }
+        }
+    }
+    dirs.sort();
+    for dir in dirs {
+        let Ok(files) = fs::read_dir(&dir) else {
+            continue;
+        };
+        for file in files.flatten() {
+            let path = file.path();
+            if path.extension().and_then(|e| e.to_str()) != Some("jsonl") {
+                continue;
+            }
+            let gz = path.with_extension("jsonl.gz");
+            if gz.exists() {
+                log::warn!(
+                    "compactor: both raw and gzip exist, leaving {} untouched",
+                    path.display()
+                );
+                continue;
+            }
+            let tmp = path.with_extension("jsonl.gz.tmp");
+            if let Err(error) = compress_one(&path, &tmp, &gz) {
+                let _ = fs::remove_file(&tmp);
+                log::warn!("compactor: {} failed: {error}", path.display());
+            }
+        }
+    }
+}
+
+fn compress_one(src: &Path, tmp: &Path, dst: &Path) -> io::Result<()> {
+    let input = File::open(src)?;
+    let output = File::create(tmp)?;
+    let mut encoder = GzEncoder::new(BufWriter::new(output), Compression::new(GZIP_LEVEL));
+    let mut reader = BufReader::new(input);
+    io::copy(&mut reader, &mut encoder)?;
+    let mut writer = encoder.finish()?;
+    writer.flush()?;
+    drop(writer);
+    fs::rename(tmp, dst)?;
+    fs::remove_file(src)?;
+    let raw_size = fs::metadata(dst)?.len();
+    log::info!(
+        "compactor: {} -> {} ({} bytes gz)",
+        src.display(),
+        dst.display(),
+        raw_size
+    );
+    Ok(())
+}
+
 /// Spawns the writer thread. `rx` is the receiver half of the storage
 /// channel; dropping the sender ends the thread after a final flush.
-pub fn spawn_writer(
-    rx: mpsc::Receiver<Record>,
-    data_dir: PathBuf,
-    retention_days: u32,
-) -> io::Result<JoinHandle<()>> {
+pub fn spawn_writer(rx: mpsc::Receiver<Record>, data_dir: PathBuf) -> io::Result<JoinHandle<()>> {
     std::thread::Builder::new()
         .name("ivitals-writer".into())
-        .spawn(move || run(rx, data_dir, retention_days))
+        .spawn(move || run(rx, data_dir))
 }
 
 #[cfg(test)]
@@ -357,6 +317,28 @@ mod tests {
 
     /// Date derivation: mid-day, the 23:59:59/00:00:01 UTC midnight pair,
     /// and out-of-range fallback.
+    #[test]
+    fn compress_one_roundtrip() {
+        let dir = std::env::temp_dir().join(format!("ivitals-compress-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let src = dir.join("a.jsonl");
+        let tmp = dir.join("a.jsonl.gz.tmp");
+        let dst = dir.join("a.jsonl.gz");
+        let payload = "{\"a\":1}\n{\"a\":2}\n";
+        fs::write(&src, payload).unwrap();
+        compress_one(&src, &tmp, &dst).unwrap();
+        assert!(!src.exists());
+        assert!(!tmp.exists());
+        let mut decoded = String::new();
+        use std::io::Read;
+        flate2::read::GzDecoder::new(File::open(&dst).unwrap())
+            .read_to_string(&mut decoded)
+            .unwrap();
+        assert_eq!(decoded, payload);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn utc_date_str_derives_from_timestamp() {
         assert_eq!(utc_date_str(1_794_821_040_000), "2026-11-16");
@@ -433,7 +415,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("ivitals-host-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         let (tx, rx) = mpsc::channel();
-        let handle = spawn_writer(rx, dir.clone(), 30).unwrap();
+        let handle = spawn_writer(rx, dir.clone()).unwrap();
         tx.send(Record::HostInfo(crate::model::HostInfo {
             schema_version: SCHEMA_VERSION,
             ts_ms: 1_794_821_040_000,
@@ -472,7 +454,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
 
         let (tx, rx) = mpsc::channel();
-        let handle = spawn_writer(rx, dir.clone(), 30).unwrap();
+        let handle = spawn_writer(rx, dir.clone()).unwrap();
         // Day 2026-11-16 (UTC)
         tx.send(Record::Metrics(Box::new(sample(
             "math2",
@@ -539,7 +521,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
 
         let (tx, rx) = mpsc::channel();
-        let handle = spawn_writer(rx, dir.clone(), 30).unwrap();
+        let handle = spawn_writer(rx, dir.clone()).unwrap();
         tx.send(Record::Metrics(Box::new(sample("a", 1_794_821_040_000))))
             .unwrap(); // d1
         tx.send(Record::Metrics(Box::new(sample("a", 1_794_873_601_000))))
@@ -560,90 +542,6 @@ mod tests {
         assert_eq!(d1[0]["ts_ms"], 1_794_821_040_000_i64);
         assert_eq!(d1[1]["ts_ms"], 1_794_821_050_000_i64);
         assert_eq!(d2.lines().count(), 1);
-
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    /// Retention policy: whole expired date dirs are removed; the boundary
-    /// day (exactly `retention_days` old) is kept; non-date dirs, invalid
-    /// dates and stray files are never touched.
-    #[test]
-    fn prune_skips_today_and_open_dates() {
-        let dir = std::env::temp_dir().join(format!("ivitals-prune-skip-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
-        for name in ["2020-01-01", "2026-10-16", "2026-11-16"] {
-            fs::create_dir_all(dir.join(name)).unwrap();
-        }
-        let now = chrono::DateTime::parse_from_rfc3339("2026-11-16T12:00:00Z")
-            .unwrap()
-            .with_timezone(&Utc);
-        let mut skip = std::collections::HashSet::new();
-        skip.insert("2020-01-01".to_string());
-        let removed = prune_excluding(&dir, 30, now, &skip).unwrap();
-        assert_eq!(removed, 1); // only 2026-10-16
-        assert!(dir.join("2020-01-01").exists());
-        assert!(!dir.join("2026-10-16").exists());
-        assert!(dir.join("2026-11-16").exists());
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn prune_zero_retention_keeps_everything() {
-        let dir =
-            std::env::temp_dir().join(format!("ivitals-prune-keepall-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
-        for name in ["2020-01-01", "2026-11-16"] {
-            fs::create_dir_all(dir.join(name)).unwrap();
-        }
-        let now = chrono::DateTime::parse_from_rfc3339("2026-11-16T12:00:00Z")
-            .unwrap()
-            .with_timezone(&Utc);
-        assert_eq!(prune(&dir, 0, now).unwrap(), 0);
-        assert!(dir.join("2020-01-01").exists());
-        assert!(dir.join("2026-11-16").exists());
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn prune_removes_only_expired_date_dirs() {
-        let dir = std::env::temp_dir().join(format!("ivitals-prune-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
-
-        // now = 2026-11-16T12:00:00Z; retention 30 -> cutoff 2026-10-17 (kept).
-        let now = chrono::DateTime::parse_from_rfc3339("2026-11-16T12:00:00Z")
-            .unwrap()
-            .with_timezone(&Utc);
-        for name in [
-            "2020-01-01", // expired: removed
-            "2026-10-16", // expired: removed
-            "2026-10-17", // boundary: kept
-            "2026-11-15", // recent: kept
-            "2026-2-3",   // not strict zero-padded: kept
-            "2026-02-30", // invalid calendar date: kept
-            "keepme",     // not a date: kept
-        ] {
-            let d = dir.join(name);
-            fs::create_dir_all(&d).unwrap();
-            fs::write(d.join("x.jsonl"), "line\n").unwrap();
-        }
-        fs::write(dir.join("stray.txt"), "not ours\n").unwrap();
-
-        let removed = prune(&dir, 30, now).unwrap();
-        assert_eq!(removed, 2);
-        assert!(!dir.join("2020-01-01").exists());
-        assert!(!dir.join("2026-10-16").exists());
-        assert!(dir.join("2026-10-17").join("x.jsonl").exists());
-        assert!(dir.join("2026-11-15").exists());
-        assert!(dir.join("2026-2-3").exists());
-        assert!(dir.join("2026-02-30").exists());
-        assert!(dir.join("keepme").exists());
-        assert!(dir.join("stray.txt").exists());
-
-        // Missing data dir is not an error.
-        assert_eq!(prune(&dir.join("nope"), 30, now).unwrap(), 0);
 
         let _ = fs::remove_dir_all(&dir);
     }

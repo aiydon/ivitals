@@ -51,15 +51,12 @@ fn main() -> anyhow::Result<()> {
 
 async fn run(cfg: Config) -> anyhow::Result<()> {
     // Storage channel + single writer thread: appends JSONL under
-    // data/{YYYY-MM-DD}/{alias}-{kind}.jsonl, flushes on 30s/200-record
-    // cadence and on channel close (Ctrl-C).
+    // data/{YYYY-MM-DD}/{alias}-{kind}.jsonl, flushes every 5s/32 records
+    // and on channel close (Ctrl-C). Completed UTC days are gzip-compressed
+    // in a background thread; the live day stays uncompressed.
     let (tx, rx) = mpsc::channel::<Record>();
-    let writer = ivitals::storage::spawn_writer(
-        rx,
-        cfg.global.data_dir.clone().into(),
-        // day count; u64 -> u32 is a no-op for any sane config
-        cfg.global.retention_days as u32,
-    )?;
+    ivitals::storage::spawn_compactor(cfg.global.data_dir.clone().into());
+    let writer = ivitals::storage::spawn_writer(rx, cfg.global.data_dir.clone().into())?;
 
     let mut collectors: HashMap<String, Box<dyn Collector>> = HashMap::new();
     let extras_flags = ivitals::collector::extras::Flags::from_config(&cfg.extras);

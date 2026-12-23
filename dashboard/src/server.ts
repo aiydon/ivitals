@@ -21,6 +21,7 @@ import {
   discoverAliases,
   fileSize,
   isValidDate,
+  resolveDataFile,
   lastJsonRecordWithin,
   listDates,
   loadConfig,
@@ -49,7 +50,7 @@ const HOST = process.env.HOST ?? "0.0.0.0";
 const PROD = process.env.NODE_ENV === "production";
 const DIST = resolve(import.meta.dir, "../dist");
 const DAY_MS = 86_400_000;
-// The UI's "全部" may span the full retention window (and a little more
+// The UI's "全部" may span the full available history
 // while old data is still on disk). Large ranges are streamed in a worker;
 // we bound total bytes/lines/time rather than an arbitrary calendar cap.
 const MAX_SCAN_BYTES = 16 * (1 << 30); // 16 GiB per scan request
@@ -175,7 +176,6 @@ async function buildMeta(url: URL): Promise<MetaResponse> {
     configPath: "config.toml",
     intervalSecs: cfg.intervalSecs,
     processIntervalSecs: cfg.processIntervalSecs,
-    retentionDays: cfg.retentionDays,
     dates,
     servers,
     warnings: dedupe(warnings),
@@ -301,7 +301,9 @@ function parseHostMeta(value: unknown): HostMeta | null {
 
 async function readLatestHost(alias: string, dates: string[]): Promise<HostMeta | null> {
   for (const date of dates) {
-    const tail = await tailJsonRecord(dataFile(date, alias, "host"));
+    const file = await resolveDataFile(date, alias, "host");
+    if (!file) continue;
+    const tail = await tailJsonRecord(file.path);
     if (!tail) continue;
     const parsed = parseHostMeta(tail.value);
     if (parsed) return parsed;
@@ -380,8 +382,9 @@ function parseLatestMetrics(value: unknown, date: string, mtimeMs: number): Late
 
 async function readLatestMetrics(alias: string, dates: string[]): Promise<LatestMetrics | null> {
   for (const date of dates) {
-    const path = dataFile(date, alias, "metrics");
-    const tail = await tailJsonRecord(path);
+    const file = await resolveDataFile(date, alias, "metrics");
+    if (!file) continue;
+    const tail = await tailJsonRecord(file.path);
     if (!tail) continue;
     const parsed = parseLatestMetrics(tail.value, date, tail.mtimeMs);
     if (parsed) return parsed;
@@ -701,10 +704,15 @@ async function buildSeries(url: URL): Promise<SeriesResponse> {
   const maxPoints = intParam(url.searchParams.get("maxPoints"), 1200, 100, 4000, "maxPoints");
 
   const utcFiles = utcDatesCovering(from, to, tzOffset);
-  const files = utcFiles.map((date) => ({
-    date,
-    path: dataFile(date, server, "metrics"),
-  }));
+  const files = await Promise.all(
+    utcFiles.map(async (date) => {
+      const resolved = await resolveDataFile(date, server, "metrics");
+      return {
+        date,
+        path: resolved?.path ?? dataFile(date, server, "metrics"),
+      };
+    }),
+  );
   const sizes = await Promise.all(files.map((f) => fileSize(f.path)));
   const sizeByUtc = new Map(utcFiles.map((date, index) => [date, sizes[index]]));
   const existing = files.filter((_, index) => sizes[index] !== null);
@@ -775,10 +783,10 @@ async function buildProcesses(url: URL): Promise<ProcessesResponse> {
   let best: { tsMs: number; snapshot: Record<string, unknown> } | null = null;
   let sawFile = false;
   for (const utcDate of utcDatesCovering(date, date, tzOffset).reverse()) {
-    const path = dataFile(utcDate, server, "processes");
-    if ((await fileSize(path)) === null) continue;
+    const resolved = await resolveDataFile(utcDate, server, "processes");
+    if (!resolved) continue;
     sawFile = true;
-    const tail = await lastJsonRecordWithin(path, startMs, endMs);
+    const tail = await lastJsonRecordWithin(resolved.path, startMs, endMs);
     if (!tail) continue;
     const candidate = asRecord(tail.value);
     const ts = finite(candidate.ts_ms);
@@ -889,10 +897,15 @@ async function buildCores(url: URL): Promise<CoresResponse> {
   if (span < 0) throw new HttpError(400, "from 不能晚于 to");
   const maxFrames = intParam(url.searchParams.get("maxFrames"), 240, 40, 800, "maxFrames");
   const utcFiles = utcDatesCovering(from, to, tzOffset);
-  const files = utcFiles.map((date) => ({
-    date,
-    path: dataFile(date, server, "metrics"),
-  }));
+  const files = await Promise.all(
+    utcFiles.map(async (date) => {
+      const resolved = await resolveDataFile(date, server, "metrics");
+      return {
+        date,
+        path: resolved?.path ?? dataFile(date, server, "metrics"),
+      };
+    }),
+  );
   const sizes = await Promise.all(files.map((f) => fileSize(f.path)));
   if (sizes.every((size) => size === null)) {
     throw new HttpError(

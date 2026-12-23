@@ -35,7 +35,6 @@ schema_version = 2
 interval_secs = 5          # metrics tick period (>= 2)
 process_interval_secs = 60 # process snapshot period (>= interval_secs)
 top_n_processes = 50       # per snapshot, by CPU then memory
-retention_days = 0         # 0 = keep all history; >0 removes older UTC date dirs
 data_dir = "data"          # relative to the working directory, or absolute
 log_level = "info"
 
@@ -146,13 +145,12 @@ data/
   midnight crossing (derived from each record's `ts_ms`) and flushes
   every 5 s or 32 records (plus on day roll and shutdown), keeping the
   crash loss window small.
-- Retention: `retention_days = 0` (default) keeps all history forever.
-  With a positive value, startup/every 24 h removes UTC date directories
-  strictly older than the cutoff; non-date entries and open dates are
-  never touched. For long-running operations, keep 0 and snapshot/backup
+- All collected history is retained; the collector has no retention or
+  disk-deletion logic. For long-running operations, snapshot/back up
   `data/` independently (e.g. rsync/Btrfs/ZFS snapshots).
-- The writer checks the data filesystem every 30 minutes and warns when
-  free space drops below 10 GiB or 5%.
+- Completed UTC date directories are gzip-compressed in the background
+  (`.jsonl` -> `.jsonl.gz`); the live day stays raw for fast tail reads.
+  The dashboard reads both `.jsonl` and `.jsonl.gz` transparently.
 
 ## Schema
 
@@ -286,14 +284,15 @@ Measured from the v2 run with per-core recorded every tick, all extras on
 | **Metrics total** | | **≈ 170 MB/day** |
 | Process snapshots (top 50 with user/cmdline/cwd) | ≈ 12–25 KB each | ≈ 18–36 MB/day/host |
 
-With 15 hosts (9 Linux/local + 6 Windows), the current data volume is
-roughly **13 GB for a month** (~0.4 GB/day) and scales linearly with host
+With 15 hosts (9 Linux/local + 6 Windows), raw JSONL was roughly **13 GB
+for a month** before compression. Completed UTC days are gzip-compressed
+in the background; the same month currently occupies about **1.1 GB** on
+disk (the live day stays raw). Volume still scales linearly with host
 count. The per-core vector and process command lines are the dominant
 costs; set `cpu_detail = false` if per-core history is not needed, or
 lower `top_n_processes`. Command lines may contain secrets, so protect
-the data directory accordingly. Keep `retention_days = 0` for long-term
-retention and add external snapshots/backups; dashboard queries stream
-files and remain read-only.
+the data directory accordingly. Keep external snapshots/backups;
+dashboard queries stream `.jsonl`/`.jsonl.gz` and remain read-only.
 
 ## Downstream analysis
 
@@ -373,7 +372,7 @@ bounded by `timeout`; blocking threads are sized from the server count
 cargo test
 ```
 
-- unit tests: parsers, delta clamping, storage date partitioning/retention;
+- unit tests: parsers, delta clamping, storage date partitioning/compression;
 - `tests/no_gpu_smoke.rs`: runs the real binary on a GPU-less machine
   (skipped when a driver is present) — asserts `gpu.state == "absent"`,
   single NVML warn, clean SIGINT shutdown;
