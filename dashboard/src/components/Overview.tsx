@@ -8,11 +8,13 @@ import {
   relativeTime,
 } from "../format";
 import { ASCII_LOGOS } from "../shared/asciiLogos";
+import { collectorErrorSummary } from "../shared/collectorError";
 import { estimateFlops, formatTflops } from "../shared/flops";
 import type { OverviewServer } from "../shared/types";
 
 const STATUS_LABEL: Record<OverviewServer["status"], string> = {
   online: "在线",
+  error: "采集异常",
   stale: "数据过期",
   "no-data": "无数据",
   inventory: "未接入",
@@ -55,17 +57,21 @@ function Stat({
   );
 }
 
-const ASCII_HEIGHT = 20;
+const ART_MAX_WIDTH_PX = 230;
+const ART_MAX_HEIGHT_PX = 182;
+const ART_CHAR_ASPECT = 0.6;
+const ART_LINE_HEIGHT = 1.08;
 
-/** Pad only vertically; never shift individual lines horizontally. */
-function padArtHeight(lines: string[], height = ASCII_HEIGHT): string[] {
-  const top = Math.max(0, Math.floor((height - lines.length) / 2));
-  const bottom = Math.max(0, height - lines.length - top);
-  return [
-    ...Array.from({ length: top }, () => ""),
-    ...lines,
-    ...Array.from({ length: bottom }, () => ""),
-  ];
+/** Generic fit-to-box scaling for any fastfetch ASCII artwork. */
+function artFontSize(lines: string[]): number {
+  const visible = lines.map((line) => line.replace(/\$\d/g, ""));
+  const columns = Math.max(1, ...visible.map((line) => line.length));
+  const rows = Math.max(1, lines.length);
+  return Math.min(
+    14,
+    ART_MAX_WIDTH_PX / (columns * ART_CHAR_ASPECT),
+    ART_MAX_HEIGHT_PX / (rows * ART_LINE_HEIGHT),
+  );
 }
 
 function AsciiLogo({ os }: { os: string }) {
@@ -88,19 +94,21 @@ function AsciiLogo({ os }: { os: string }) {
         : text.includes("fedora")
           ? "fedora"
           : "linux";
+
   const spec = ASCII_LOGOS[kind] ?? ASCII_LOGOS.linux;
-  const lines = padArtHeight(spec.lines);
+  const fontSize = artFontSize(spec.lines);
+  const fallback = spec.palette[0] ?? "var(--fg)";
   return (
-    <pre className="ascii-logo" style={{ color: spec.lineColor }} aria-hidden="true">
-      {lines.map((line, lineIndex) => {
+    <pre className="ascii-logo" aria-hidden="true" style={{ fontSize: `${fontSize.toFixed(2)}px` }}>
+      {spec.lines.map((line, lineIndex) => {
+        let color = fallback;
         const parts = line.split(/(\$\d)/g).filter(Boolean);
-        let color = spec.lineColor;
         return (
           <span key={lineIndex}>
             {parts.map((part, partIndex) => {
               const marker = /^\$(\d)$/.exec(part);
               if (marker) {
-                color = spec.markers[marker[1]] ?? spec.lineColor;
+                color = spec.palette[Number(marker[1]) - 1] ?? fallback;
                 return null;
               }
               return (
@@ -116,6 +124,7 @@ function AsciiLogo({ os }: { os: string }) {
     </pre>
   );
 }
+
 function NeofetchCard({
   server,
   flops,
@@ -271,7 +280,14 @@ export function OverviewPanel({
         </div>
       </div>
 
-      {server.error && <div className="notice error">{server.error}</div>}
+      {server.lastError ? (
+        <div className="notice error">
+          <strong>{collectorErrorSummary(server.lastError.kind)}</strong>
+          <p>{server.lastError.message || "采集器未返回详细信息"}</p>
+        </div>
+      ) : (
+        server.error && <div className="notice error">{server.error}</div>
+      )}
 
       <NeofetchCard server={server} flops={flops} inventory={false} />
 

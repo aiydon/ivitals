@@ -13,6 +13,7 @@ import {
   formatRateCompact,
   relativeTime,
 } from "../format";
+import { collectorErrorSummary } from "../shared/collectorError";
 import { estimateFlops, formatTflops, type FlopsEstimate } from "../shared/flops";
 import type {
   GpuInfo,
@@ -27,6 +28,7 @@ type Metric = "cpu" | "mem" | "gpuUtil" | "iowait" | "diskRead" | "diskWrite";
 
 const STATUS_LABEL: Record<OverviewServer["status"], string> = {
   online: "在线",
+  error: "采集异常",
   stale: "数据过期",
   "no-data": "无数据",
   inventory: "未接入",
@@ -153,7 +155,7 @@ function emptyHistory(server: OverviewServer): HostHistory {
     mode: server.mode,
     status: server.status,
     hostMeta: server.hostMeta,
-    gpus: server.gpus.length || server.gpuCount || 0,
+    gpus: isInventoryServer(server) ? server.gpus.length || server.gpuCount || 0 : server.gpus.length,
     points: [],
     fsMax: null,
     fsUsedBytes: null,
@@ -180,7 +182,9 @@ function emptyHistory(server: OverviewServer): HostHistory {
     gaps: 0,
     largestGapSecs: 0,
     lastPointMs: null,
-    error: null,
+    error: server.lastError
+      ? collectorErrorSummary(server.lastError.kind, server.lastError.message)
+      : null,
     inventory: isInventoryServer(server),
     location: server.location ?? null,
     rack: server.rack ?? null,
@@ -272,7 +276,9 @@ function summarize(
     gaps,
     largestGapSecs,
     lastPointMs,
-    error: null,
+    error: server.lastError
+      ? collectorErrorSummary(server.lastError.kind, server.lastError.message)
+      : null,
     inventory: false,
     location: server.location ?? null,
     rack: server.rack ?? null,
@@ -484,7 +490,10 @@ export function FleetPanel({
         return {
           ...emptyHistory(server),
           inventory: false,
-          error: cause instanceof Error ? cause.message : String(cause),
+          error:
+            (server.lastError
+              ? collectorErrorSummary(server.lastError.kind, server.lastError.message)
+              : null) ?? (cause instanceof Error ? cause.message : String(cause)),
         } satisfies HostHistory;
       }
     };
@@ -564,6 +573,8 @@ export function FleetPanel({
       days,
       flops,
       flopsKnown,
+      onlineCount: allRows.filter((row) => row.status === "online").length,
+      errorCount: allRows.filter((row) => row.status === "error").length,
       monitoredCount: monitoredRows.length,
       inventoryCount: allRows.length - monitoredRows.length,
     };
@@ -708,8 +719,12 @@ export function FleetPanel({
           />
           <Kpi
             label="主机"
-            value={`${totals.monitoredCount}/${servers.length}`}
-            note="已接入 / 清单"
+            value={`${totals.onlineCount}/${allRows?.length ?? servers.length}`}
+            note={
+              totals.errorCount > 0
+                ? `在线 / 在册 · 异常 ${totals.errorCount}`
+                : "在线 / 在册"
+            }
           />
           <Kpi label="总样本" value={totals.samples.toLocaleString()} note="metrics 行数" />
           <Kpi

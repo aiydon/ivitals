@@ -31,6 +31,8 @@
   --logo-fedora: #4a88c7;
   --logo-windows: #00a4ef;
   --logo-linux: #f5c542;
+  --logo-white: #ffffff;
+  --logo-linux-body: #9aa3b2;
 }
 
 :root[data-theme="light"] {
@@ -64,6 +66,8 @@
   --logo-fedora: #2f6aa5;
   --logo-windows: #0078a8;
   --logo-linux: #9a6a00;
+  --logo-white: #ffffff;
+  --logo-linux-body: #4b5565;
 }
 
 * {
@@ -2008,8 +2012,17 @@ tbody tr:hover {
 
 /* ---------- server cards (overview inventory + live hosts) ---------- */
 
+.status.error {
+  color: var(--err);
+}
+
 .status.inventory {
   color: var(--muted);
+}
+
+.status-dot.error,
+.status.error .status-dot {
+  background: var(--err);
 }
 
 .status-dot.inventory,

@@ -1,14 +1,12 @@
-/** fastfetch/neofetch-style ASCII logos; markers are `$1`..`$4` color hints. */
+/** fastfetch/neofetch-style ASCII logos. `$1`..`$4` index into `palette`. */
 export interface AsciiLogoSpec {
-  lineColor: string;
-  markers: Record<string, string>;
+  palette: string[];
   lines: string[];
 }
 
 export const ASCII_LOGOS: Record<string, AsciiLogoSpec> = {
   ubuntu: {
-    lineColor: "var(--logo-ubuntu)",
-    markers: {"1": "var(--logo-ubuntu)", "2": "var(--raised)"},
+    palette: ["var(--logo-ubuntu)", "var(--logo-white)"],
     lines: [
       "             --+oossssssoo+--",
       "         .:+ssssssssssssssssss+:.",
@@ -33,8 +31,7 @@ export const ASCII_LOGOS: Record<string, AsciiLogoSpec> = {
     ],
   },
   debian: {
-    lineColor: "var(--logo-debian)",
-    markers: {},
+    palette: ["var(--logo-debian)"],
     lines: [
       "        _,met$$$$$gg.",
       "     ,g$$$$$$$$$$$$$$$P.",
@@ -56,33 +53,31 @@ export const ASCII_LOGOS: Record<string, AsciiLogoSpec> = {
     ],
   },
   fedora: {
-    lineColor: "var(--logo-fedora)",
-    markers: {},
+    palette: ["var(--logo-fedora)", "var(--logo-white)"],
     lines: [
       "             .',;::::;,'.",
       "         .';:cccccccccccc:;,.",
       "      .;cccccccccccccccccccccc;.",
       "    .:cccccccccccccccccccccccccc:.",
-      "  .;ccccccccccccc;.:dddl:.;ccccccc;.",
-      " .:ccccccccccccc;OWMKOOXMWd;ccccccc:.",
-      ".:ccccccccccccc;KMMc;cc;xMMc;ccccccc:.",
-      ",cccccccccccccc;MMM.;cc;;WW:;cccccccc,",
-      ":cccccccccccccc;MMM.;cccccccccccccccc:",
-      ":ccccccc;oxOOOo;MMM000k.;cccccccccccc:",
-      "cccccc;0MMKxdd:;MMMkddc.;cccccccccccc;",
-      "ccccc;XMO';cccc;MMM.;cccccccccccccccc'",
-      "ccccc;MMo;ccccc;MMW.;ccccccccccccccc;",
-      "ccccc;0MNc.ccc.xMMd;ccccccccccccccc;",
-      "cccccc;dNMWXXXWM0:;cccccccccccccc:,",
-      "cccccccc;.:odl:.;cccccccccccccc:,.",
+      "  .;ccccccccccccc;$2.:dddl:.$1;ccccccc;.",
+      " .:ccccccccccccc;$2OWMKOOXMWd$1;ccccccc:.",
+      ".:ccccccccccccc;$2KMMc$1;cc;$2xMMc$1;ccccccc:.",
+      ",cccccccccccccc;$2MMM.$1;cc;$2;WW:$1;cccccccc,",
+      ":cccccccccccccc;$2MMM.$1;cccccccccccccccc:",
+      ":ccccccc;$2oxOOOo$1;$2MMM000k.$1;cccccccccccc:",
+      "cccccc;$20MMKxdd:$1;$2MMMkddc.$1;cccccccccccc;",
+      "ccccc;$2XMO'$1;cccc;$2MMM.$1;cccccccccccccccc'",
+      "ccccc;$2MMo$1;ccccc;$2MMW.$1;ccccccccccccccc;",
+      "ccccc;$20MNc.$1ccc$2.xMMd$1;ccccccccccccccc;",
+      "cccccc;$2dNMWXXXWM0:$1;cccccccccccccc:,",
+      "cccccccc;$2.:odl:.$1;cccccccccccccc:,.",
       "ccccccccccccccccccccccccccccc:'.",
       ":ccccccccccccccccccccccc:;,..",
       " ':cccccccccccccccc::;,.",
     ],
   },
   windows_11: {
-    lineColor: "var(--logo-windows)",
-    markers: {"1": "var(--logo-windows)", "2": "var(--logo-windows)", "3": "var(--logo-windows)", "4": "var(--logo-windows)"},
+    palette: ["var(--logo-windows)", "var(--logo-windows)", "var(--logo-windows)", "var(--logo-windows)"],
     lines: [
       "$1/////////////////  $2/////////////////",
       "$1/////////////////  $2/////////////////",
@@ -104,8 +99,7 @@ export const ASCII_LOGOS: Record<string, AsciiLogoSpec> = {
     ],
   },
   windows_8: {
-    lineColor: "var(--logo-windows)",
-    markers: {"1": "var(--logo-windows)", "2": "var(--logo-windows)", "3": "var(--logo-windows)", "4": "var(--logo-windows)"},
+    palette: ["var(--logo-windows)", "var(--logo-windows)", "var(--logo-windows)", "var(--logo-windows)"],
     lines: [
       "                                $2..,",
       "                    ....,,:;+ccllll",
@@ -129,8 +123,7 @@ export const ASCII_LOGOS: Record<string, AsciiLogoSpec> = {
     ],
   },
   windows: {
-    lineColor: "var(--fg)",
-    markers: {"1": "#e74c3c", "2": "#2ecc71", "3": "#3498db", "4": "#f1c40f"},
+    palette: ["#e74c3c", "#2ecc71", "#3498db", "#f1c40f"],
     lines: [
       "$1        ,.=:!!t3Z3z.,",
       "       :tt:::tt333EE3",
@@ -151,16 +144,20 @@ export const ASCII_LOGOS: Record<string, AsciiLogoSpec> = {
     ],
   },
   linux: {
-    lineColor: "var(--logo-linux)",
-    markers: {},
+    palette: ["var(--logo-white)", "var(--logo-linux-body)", "var(--logo-linux)"],
     lines: [
-      " .--.",
-      " |o_o |",
-      " |:_/ |",
-      " // \\ \\",
-      " (| | )",
-      "/'\\_ _/`\\",
-      "\\___)=(___/",
+      "        $2#####",
+      "       $2#######",
+      "       $2##$1O$2#$1O$2##",
+      "       $2#$3#####$2#",
+      "     $2##$1##$3###$1##$2##",
+      "    $2#$1##########$2##",
+      "   $2#$1############$2##",
+      "   $2#$1############$2###",
+      "  $3##$2#$1###########$2##$3#",
+      "$3######$2#$1#######$2#$3######",
+      "$3#######$2#$1#####$2#$3#######",
+      "  $3#####$2#######$3#####",
     ],
   },
 };

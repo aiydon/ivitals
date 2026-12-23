@@ -35,6 +35,7 @@ import type {
   GpuInfo,
   GpuProcess,
   GpuState,
+  CollectorErrorInfo,
   HostMeta,
   MetaResponse,
   OverviewResponse,
@@ -311,6 +312,28 @@ async function readLatestHost(alias: string, dates: string[]): Promise<HostMeta 
   return null;
 }
 
+async function readLatestError(
+  alias: string,
+  dates: string[],
+): Promise<CollectorErrorInfo | null> {
+  for (const date of dates) {
+    const file = await resolveDataFile(date, alias, "errors");
+    if (!file) continue;
+    const tail = await tailJsonRecord(file.path);
+    if (!tail) continue;
+    const value = asRecord(tail.value);
+    const tsMs = finite(value.ts_ms);
+    if (tsMs === null) continue;
+    return {
+      tsMs,
+      source: typeof value.source === "string" ? value.source : "metrics",
+      kind: typeof value.kind === "string" ? value.kind : "collection_failed",
+      message: typeof value.message === "string" ? value.message : "",
+    };
+  }
+  return null;
+}
+
 function parseLatestMetrics(value: unknown, date: string, mtimeMs: number): LatestMetrics | null {
   const sample = asRecord(value);
   const tsMs = finite(sample.ts_ms);
@@ -461,6 +484,9 @@ async function buildOverview(): Promise<OverviewResponse> {
     const isInventory = target.mode === "inventory" || !target.enabled;
     const host = await readLatestHost(target.alias, dates);
     const latest = await readLatestMetrics(target.alias, dates);
+    const lastError = isInventory
+      ? null
+      : await readLatestError(target.alias, dates);
     const baseMeta = (target.meta ?? {}) as Record<string, unknown>;
     if (!latest) {
       servers.push({
@@ -468,7 +494,7 @@ async function buildOverview(): Promise<OverviewResponse> {
         mode: target.mode,
         host: target.host,
         ...baseMeta,
-        status: isInventory ? "inventory" : "no-data",
+        status: isInventory ? "inventory" : lastError ? "error" : "no-data",
         lastSeenMs: null,
         lastFileMtimeMs: null,
         date: null,
@@ -492,16 +518,25 @@ async function buildOverview(): Promise<OverviewResponse> {
         diskUtilPercent: null,
         hostMeta: host,
         error: isInventory ? undefined : "没有找到可解析的 metrics 记录",
+        lastError: lastError && lastError.tsMs > 0 ? lastError : null,
       } as OverviewServer);
       continue;
     }
     const age = Math.max(0, now - latest.tsMs);
+    const fresh = age <= staleAfterMs;
+    const activeError = lastError && lastError.tsMs > latest.tsMs ? lastError : null;
     servers.push({
       alias: target.alias,
       mode: target.mode,
       host: target.host,
       ...baseMeta,
-      status: isInventory ? "inventory" : age <= staleAfterMs ? "online" : "stale",
+      status: isInventory
+        ? "inventory"
+        : fresh
+          ? "online"
+          : activeError
+            ? "error"
+            : "stale",
       lastSeenMs: latest.tsMs,
       lastFileMtimeMs: latest.mtimeMs,
       date: latest.date,
@@ -524,7 +559,8 @@ async function buildOverview(): Promise<OverviewResponse> {
       diskWriteBytesPerSec: latest.diskWriteBytesPerSec,
       diskUtilPercent: latest.diskUtilPercent,
       hostMeta: host,
-    });
+      lastError: !fresh && activeError ? activeError : null,
+    } as OverviewServer);
   }
 
   return { generatedAt: now, staleAfterMs, servers, warnings: dedupe(warnings) };

@@ -25,7 +25,7 @@ export const DATA_DIR = envPath("IVITALS_DATA_DIR", join(PROJECT_ROOT, "data"));
 
 export const ALIAS_RE = /^[A-Za-z0-9_-]{1,64}$/;
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const FILE_RE = /^([A-Za-z0-9_-]{1,64})-(metrics|processes)\.jsonl(?:\.gz)?$/;
+const FILE_RE = /^([A-Za-z0-9_-]{1,64})-(metrics|processes|host|errors)\.jsonl(?:\.gz)?$/;
 
 export interface ConfigServer {
   alias: string;
@@ -208,7 +208,7 @@ export async function discoverAliases(dates: string[]): Promise<string[]> {
 export function dataFile(
   date: string,
   alias: string,
-  kind: "metrics" | "processes" | "host",
+  kind: "metrics" | "processes" | "host" | "errors",
 ): string {
   if (!isValidDate(date)) throw new Error(`非法日期: ${date}`);
   if (!ALIAS_RE.test(alias)) throw new Error(`非法服务器别名: ${alias}`);
@@ -224,7 +224,7 @@ export interface ResolvedDataFile {
 export async function resolveDataFile(
   date: string,
   alias: string,
-  kind: "metrics" | "processes" | "host",
+  kind: "metrics" | "processes" | "host" | "errors",
 ): Promise<ResolvedDataFile | null> {
   const base = dataFile(date, alias, kind);
   for (const [path, compressed] of [

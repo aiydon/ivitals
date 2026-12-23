@@ -78,11 +78,18 @@ export interface HostMeta {
   gpuModels: string[];
 }
 
+export interface CollectorErrorInfo {
+  tsMs: number;
+  source: string;
+  kind: string;
+  message: string;
+}
+
 export interface OverviewServer extends ServerMetaFields {
   alias: string;
   mode: string;
   host?: string;
-  status: "online" | "stale" | "no-data" | "inventory";
+  status: "online" | "stale" | "no-data" | "inventory" | "error";
   lastSeenMs: number | null;
   lastFileMtimeMs: number | null;
   date: string | null;
@@ -110,6 +117,7 @@ export interface OverviewServer extends ServerMetaFields {
   diskUtilPercent: number | null;
   hostMeta: HostMeta | null;
   error?: string;
+  lastError?: CollectorErrorInfo | null;
 }
 
 export interface OverviewResponse {
