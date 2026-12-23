@@ -901,7 +901,6 @@ export function SeriesPanel({
       <div className="section-head">
         <div>
           <h2>时序</h2>
-          <p className="section-sub">所选范围的时间序列</p>
         </div>
         <span className="section-meta mono">{server} · CPU · 内存 · GPU</span>
       </div>

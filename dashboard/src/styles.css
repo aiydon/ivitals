@@ -2210,7 +2210,7 @@ tbody tr:hover {
 
 .neofetch {
   display: grid;
-  grid-template-columns: 150px minmax(0, 1fr);
+  grid-template-columns: 210px minmax(0, 1fr);
   gap: 18px;
   align-items: center;
   margin-bottom: 16px;
@@ -2230,6 +2230,16 @@ tbody tr:hover {
 .neofetch-logo svg {
   width: 112px;
   height: 112px;
+}
+
+.ascii-logo {
+  margin: 0;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 7.5px;
+  line-height: 1.08;
+  letter-spacing: 0;
+  white-space: pre;
+  user-select: none;
 }
 
 .neofetch-info {
@@ -2285,5 +2295,17 @@ tbody tr:hover {
   .neofetch-info {
     grid-template-columns: 1fr;
     width: 100%;
+  }
+}
+
+
+.lede {
+  text-wrap: balance;
+}
+
+
+@media (max-width: 760px) {
+  .ascii-logo {
+    font-size: 6.5px;
   }
 }

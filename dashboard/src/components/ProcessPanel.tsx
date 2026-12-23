@@ -83,7 +83,6 @@ export function ProcessPanel({
       <div className="section-head">
         <div>
           <h2>进程</h2>
-          <p className="section-sub">当天最后一个快照</p>
         </div>
         <span className="section-meta mono">{server} · top {top}</span>
       </div>

@@ -54,7 +54,7 @@ function Stat({
   );
 }
 
-function HostLogo({ os }: { os: string }) {
+function AsciiLogo({ os }: { os: string }) {
   const text = (os || "").toLowerCase();
   const kind = text.includes("windows")
     ? "windows"
@@ -64,74 +64,143 @@ function HostLogo({ os }: { os: string }) {
         ? "debian"
         : text.includes("fedora")
           ? "fedora"
-          : text.includes("linux")
-            ? "linux"
-            : "linux";
-  const color =
-    kind === "windows"
-      ? "#00a4ef"
-      : kind === "ubuntu"
-        ? "#e95420"
-        : kind === "debian"
-          ? "#a81d33"
-          : kind === "fedora"
-            ? "#4a88c7"
-            : "currentColor";
-  if (kind === "windows") {
-    return (
-      <svg viewBox="0 0 120 120" fill="none" aria-hidden="true" style={{ color }}>
-        <rect x="18" y="18" width="38" height="38" rx="4" fill="currentColor" />
-        <rect x="64" y="18" width="38" height="38" rx="4" fill="currentColor" />
-        <rect x="18" y="64" width="38" height="38" rx="4" fill="currentColor" />
-        <rect x="64" y="64" width="38" height="38" rx="4" fill="currentColor" />
-      </svg>
-    );
-  }
-  if (kind === "ubuntu") {
-    return (
-      <svg viewBox="0 0 120 120" fill="none" aria-hidden="true" style={{ color }}>
-        <circle cx="60" cy="60" r="36" stroke="currentColor" strokeWidth="6" />
-        <circle cx="60" cy="60" r="11" stroke="currentColor" strokeWidth="5" />
-        <circle cx="60" cy="21" r="7" fill="currentColor" />
-        <circle cx="93.5" cy="81" r="7" fill="currentColor" />
-        <circle cx="26.5" cy="81" r="7" fill="currentColor" />
-      </svg>
-    );
-  }
-  if (kind === "debian") {
-    return (
-      <svg viewBox="0 0 120 120" fill="none" aria-hidden="true" style={{ color }}>
-        <path
-          d="M62 16c28 0 44 20 44 44 0 26-20 44-46 44-24 0-44-18-44-42 0-20 15-36 35-36 18 0 32 13 32 31 0 15-11 27-26 27-12 0-22-9-22-21 0-10 8-18 18-18 8 0 14 5 14 13 0 6-5 11-11 11-5 0-9-4-9-9 0-4 3-7 7-7"
-          stroke="currentColor"
-          strokeWidth="6"
-          strokeLinecap="round"
-        />
-      </svg>
-    );
-  }
-  if (kind === "fedora") {
-    return (
-      <svg viewBox="0 0 120 120" fill="currentColor" aria-hidden="true" style={{ color }}>
-        <path d="M82 22c-20 0-32 12-32 32v9H39v14h11v21h15V77h12V63H65v-8c0-9 5-14 14-14h5V22h-2z" />
-        <circle cx="86" cy="88" r="8" opacity="0.55" />
-      </svg>
-    );
-  }
+          : "linux";
+  const specs: Record<
+    string,
+    { color: string; accent: string; mark?: string; altLines?: number[]; lines: string[] }
+  > = {
+    ubuntu: {
+      color: "#e95420",
+      accent: "#ffb08a",
+      mark: "NMMM",
+      lines: [
+        "            .-/+oossssoo+/-.",
+        "        `:+ssssssssssssssssss+:`",
+        "      -+ssssssssssssssssssyyssss+-",
+        "    .ossssssssssssssssssdMMMNysssso.",
+        "   /ssssssssssshdmmNNmmyNMMMMhssssss/",
+        "  +ssssssssshmydMMMMMMMNddddyssssssss+",
+        " /sssssssshNMMMyhhyyyyhmNMMMNhssssssss/",
+        ".ssssssssdMMMNhsssssssssshNMMMdssssssss.",
+        "+sssshhhyNMMNyssssssssssssyNMMMysssssss+",
+        "ossyNMMMNyMMhsssssssssssssshmmmhssssssso",
+        "+sssshhhyNMMNyssssssssssssyNMMMysssssss+",
+        ".ssssssssdMMMNhsssssssssshNMMMdssssssss.",
+        " /sssssssshNMMMyhhyyyyhdNMMMNhssssssss/",
+        "  +sssssssssdmydMMMMMMMMddddyssssssss+",
+        "   /ssssssssssshdmNNNNmyNMMMMhssssss/",
+        "    .ossssssssssssssssssdMMMNysssso.",
+        "      -+sssssssssssssssssyyyssss+-",
+        "        `:+ssssssssssssssssss+:`",
+        "            .-/+oossssoo+/-.",
+      ],
+    },
+    debian: {
+      color: "#a81d33",
+      accent: "#f1a4b0",
+      mark: "$$",
+      lines: [
+        "         _,met$$$$$gg.",
+        "      ,g$$$$$$$$$$$$$$$P.",
+        "    ,g$$P        \"\"\"\"\"Y$$.\".",
+        "   ,$$P'              `$$$.",
+        "  ',$$P       ,ggs.     `$$b:",
+        "  `d$$'     ,$P\"'   .    $$$",
+        "   $$P      d$'     ,    $$P",
+        "   $$:      $$.   -    ,d$$'",
+        "   $$;      Y$b._   _,d$P'",
+        "   Y$$.    `.`\"Y$$$$P\"'",
+        "    `$$b      \"-.__",
+        "     `Y$$b",
+        "      `Y$$.",
+        "        `$$b.",
+        "          `Y$$b.",
+        "            `Y$$.",
+        "              `Y$$.",
+        "                `Y$$.",
+      ],
+    },
+    fedora: {
+      color: "#4a88c7",
+      accent: "#a9d6ff",
+      mark: "MMM",
+      lines: [
+        "          /:-------------:\\",
+        "       :-------------------::",
+        "     :-----------/shhOHbmp---:\\",
+        "   /-----------omMMMNNNMMD  ---:",
+        "  :-----------sMMMMNMNMP.    ---:",
+        " :-----------:MMMdP-------    ---\\",
+        ",-----------:MMMd--------    ---:",
+        ":-----------:MMMd-------    .---:",
+        ":----    oNMMMMMMMMMNho     .----:",
+        ":--     .+shhhMMMmhhy++   .------/",
+        ":-    -------:MMMd--------------:",
+        ":-   --------/MMMd-------------;",
+        ":-    ------/hMMMy------------:",
+        ":-- :dMMh/---------------:/",
+        ":--:hMMMMMhyo+------------.",
+        ":--------dMMMd+-------------:",
+        ":--------MMMMMd------------:",
+        ":----:MMMMMdMMd--------:",
+        ":---:MMMd  MMMd-------:",
+        ":---:MMMh  dMMMd------:",
+        ":---:MMMy  dMMMm------:",
+        ":---/MMMy  dMMMM------:",
+      ],
+    },
+    windows: {
+      color: "#00a4ef",
+      accent: "#9be0ff",
+      altLines: [0, 1, 4, 5],
+      lines: [
+        "   ██████╗   ██████╗",
+        "   ██╔══██╗  ██╔══██╗",
+        "   ██████╔╝  ██████╔╝",
+        "   ╚═════╝   ╚═════╝",
+        "",
+        "   ██████╗   ██████╗",
+        "   ██╔══██╗  ██╔══██╗",
+        "   ██████╔╝  ██████╔╝",
+        "   ╚═════╝   ╚═════╝",
+      ],
+    },
+    linux: {
+      color: "#f5c542",
+      accent: "#ffffff",
+      mark: "o_o",
+      lines: [
+        "      .--.",
+        "     |o_o |",
+        "     |:_/ |",
+        "    //   \\ \\",
+        "   (|     | )",
+        "  /'\\_   _/`\\",
+        "  \\___)=(___/",
+      ],
+    },
+  };
+  const spec = specs[kind] ?? specs.linux;
   return (
-    <svg viewBox="0 0 120 120" fill="none" aria-hidden="true" style={{ color }}>
-      <ellipse cx="60" cy="68" rx="30" ry="34" fill="currentColor" opacity="0.9" />
-      <circle cx="60" cy="36" r="21" fill="currentColor" />
-      <ellipse cx="60" cy="72" rx="18" ry="23" fill="var(--raised)" />
-      <path d="M60 49l-12 8h24z" fill="currentColor" />
-      <circle cx="51" cy="34" r="3" fill="var(--raised)" />
-      <circle cx="69" cy="34" r="3" fill="var(--raised)" />
-      <path d="M36 66c-10 8-12 20-4 24 6 3 12-6 14-16M84 66c10 8 12 20 4 24-6 3-12-6-14-16" fill="currentColor" />
-      <path d="M40 100c0-6 9-9 20-9s20 3 20 9-9 7-20 7-20-1-20-7z" fill="currentColor" />
-    </svg>
+    <pre className="ascii-logo" style={{ color: spec.color }} aria-hidden="true">
+      {spec.lines.map((line, index) => (
+        <span
+          key={index}
+          style={{
+            color: spec.altLines?.includes(index)
+              ? spec.accent
+              : spec.mark && line.includes(spec.mark)
+                ? spec.accent
+                : spec.color,
+          }}
+        >
+          {line}
+          {"\n"}
+        </span>
+      ))}
+    </pre>
   );
 }
-
 function NeofetchCard({
   server,
   flops,
@@ -161,12 +230,6 @@ function NeofetchCard({
       : host?.gpuModels.length
         ? `${host.gpuModels.length} × ${host.gpuModels[0]}`
         : "无";
-  const uptime =
-    host?.uptimeSecs !== null && host?.uptimeSecs !== undefined
-      ? formatDuration(host.uptimeSecs * 1000)
-      : inventory
-        ? "—"
-        : "—";
   const cores =
     physical !== null || logical !== null
       ? [physical !== null ? `${physical}C` : null, logical !== null ? `${logical}T` : null]
@@ -174,8 +237,6 @@ function NeofetchCard({
           .join(" / ")
       : "—";
   const rows: Array<[string, string]> = [
-    ["OS", os],
-    ["Host", hostname],
     ["CPU", cpuModel],
     ["Cores", cores],
     ["Memory", memory],
@@ -185,7 +246,6 @@ function NeofetchCard({
   ];
   if (host?.arch) rows.push(["Arch", host.arch]);
   if (host?.kernel) rows.push(["Kernel", host.kernel]);
-  if (uptime !== "—") rows.push(["Uptime", uptime]);
   if (server.powerW) rows.push(["Power", `${server.powerW} W`]);
   if (server.managementIp) rows.push(["MGMT", server.managementIp]);
   if (server.note && !inventory) rows.push(["Note", server.note]);
@@ -193,7 +253,7 @@ function NeofetchCard({
   return (
     <div className="neofetch">
       <div className="neofetch-logo">
-        <HostLogo os={os} />
+        <AsciiLogo os={os} />
       </div>
       <div className="neofetch-info">
         <div className="neofetch-title" title={`${hostname}@${os}`}>
@@ -257,10 +317,6 @@ export function OverviewPanel({
         <div className="section-head">
           <div>
             <h2>清单信息</h2>
-            <p className="section-sub">
-              {[server.location, server.rack, server.category].filter(Boolean).join(" · ") ||
-                server.mode}
-            </p>
           </div>
           <div className="section-status">
             <Status status={server.status} />
@@ -268,38 +324,6 @@ export function OverviewPanel({
           </div>
         </div>
         <NeofetchCard server={server} flops={flops} inventory />
-        <div className="host-stats">
-          <Stat
-            label="算力估算"
-            value={formatTflops(flops.totalTflops)}
-            note="FP32 理论峰值"
-          />
-          <Stat
-            label="CPU"
-            value={
-              host?.physicalCores ?? server.cpuCores
-                ? `${host?.physicalCores ?? server.cpuCores} 核`
-                : "—"
-            }
-            note={host?.cpuModel ?? server.cpuModel ?? "—"}
-          />
-          <Stat
-            label="内存"
-            value={server.memoryGb ? `${server.memoryGb} GiB` : formatBytes(host?.memTotalBytes ?? null)}
-            note="清单值"
-          />
-          <Stat
-            label="GPU"
-            value={
-              server.gpuModel
-                ? `${server.gpuCount ?? host?.gpuModels.length ?? 0} × ${server.gpuModel}`
-                : host?.gpuModels.length
-                  ? `${host.gpuModels.length} 张`
-                  : "无 / 未知"
-            }
-            note="清单值"
-          />
-        </div>
         {server.note && <div className="notice warn">{server.note}</div>}
         <pre className="summary-text" title={flops.basis}>{flops.basis}</pre>
       </section>
@@ -325,9 +349,6 @@ export function OverviewPanel({
       <div className="section-head">
         <div>
           <h2>当前状态</h2>
-          <p className="section-sub">
-            {host?.hostname ?? "—"} · {host?.os ?? server.mode}
-          </p>
         </div>
         <div className="section-status">
           <Status status={server.status} />

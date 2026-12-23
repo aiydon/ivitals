@@ -18,7 +18,7 @@ import { FleetPanel } from "./components/Fleet";
 import { OverviewPanel } from "./components/Overview";
 import { ProcessPanel } from "./components/ProcessPanel";
 import { SeriesPanel } from "./components/SeriesPanel";
-import { formatBytes, formatDateTime } from "./format";
+import { formatDateTime } from "./format";
 import type { MetaResponse, OverviewResponse } from "./shared/types";
 import { useTheme } from "./theme";
 
@@ -229,23 +229,10 @@ export function App() {
     selectedServer?.status === "inventory" ||
     selectedServer?.mode === "inventory" ||
     selectedServer?.enabled === false;
-  const hostMeta = selectedServer?.hostMeta ?? null;
   const generated = overview?.generatedAt ?? meta.generatedAt;
   const isFleet = route.view === "fleet";
 
   const title = isFleet ? "服务器总览" : (selectedServer?.alias ?? "主机");
-  const lede = isFleet
-    ? `${hostRows.length} 台在册 · 历史聚合与算力清单`
-    : selectedServer
-      ? [
-          hostMeta?.hostname,
-          selectedServer.coreCount ? `${selectedServer.coreCount} 核` : null,
-          hostMeta?.memTotalBytes ? formatBytes(hostMeta.memTotalBytes) : null,
-          selectedServer.mode,
-        ]
-          .filter(Boolean)
-          .join(" · ")
-      : "读取主机状态";
 
   return (
     <div className="shell">
@@ -281,7 +268,7 @@ export function App() {
 
         <div className="side-block">
           <div className="side-label">
-            主机（{visibleHosts.length}/{hostRows.length}）
+            主机{hostQuery ? `（${visibleHosts.length}）` : ""}
           </div>
           <input
             className="side-search"
@@ -347,7 +334,6 @@ export function App() {
               </button>
             )}
             <h1>{title}</h1>
-            <p className="lede">{lede}</p>
           </div>
           <div className="header-actions">
             <div className="mono updated" title="仅手动刷新，不会自动重扫">
@@ -452,7 +438,7 @@ export function App() {
         )}
 
         <footer className="page-footer">
-          <span>ivitals · 数据目录只读</span>
+          <span>ivitals</span>
           <span className="mono">{meta.configPath}</span>
         </footer>
       </main>

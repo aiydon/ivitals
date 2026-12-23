@@ -604,7 +604,6 @@ export function FleetPanel({
       <div className="section-head">
         <div>
           <h2>历史分析</h2>
-          <p className="section-sub">所选范围的聚合，用于复盘</p>
         </div>
         <div className="section-actions">
           <button className="ghost" onClick={copySummary} disabled={!allRows}>
