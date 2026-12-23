@@ -189,7 +189,7 @@ impl Default for Global {
             interval_secs: 5,
             process_interval_secs: 60,
             top_n_processes: 20,
-            retention_days: 30,
+            retention_days: 0,
             data_dir: "data".into(),
             log_level: "info".into(),
             winrm_python: None,
@@ -245,9 +245,6 @@ impl Config {
         }
         if self.global.top_n_processes == 0 {
             bail!("top_n_processes must be >= 1");
-        }
-        if self.global.retention_days == 0 {
-            bail!("retention_days must be >= 1");
         }
         if self.global.data_dir.trim().is_empty() {
             bail!("data_dir must not be empty");
@@ -340,7 +337,7 @@ schema_version = 2
 interval_secs = 5
 process_interval_secs = 60
 top_n_processes = 20
-retention_days = 30
+retention_days = 0
 data_dir = "data"
 log_level = "info"
 

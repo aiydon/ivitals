@@ -68,6 +68,12 @@ function positiveInt(value: unknown, fallback: number): number {
     : fallback;
 }
 
+function nonNegativeInt(value: unknown, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0
+    ? Math.floor(value)
+    : fallback;
+}
+
 /** Parses the same subset of config.toml the dashboard needs. */
 export async function loadConfig(): Promise<ConfigInfo> {
   const fallback: ConfigInfo = {
@@ -75,7 +81,7 @@ export async function loadConfig(): Promise<ConfigInfo> {
     servers: [],
     intervalSecs: 5,
     processIntervalSecs: 60,
-    retentionDays: 30,
+    retentionDays: 0,
     topN: 20,
     warnings: [],
   };
@@ -155,7 +161,7 @@ export async function loadConfig(): Promise<ConfigInfo> {
     servers,
     intervalSecs: positiveInt(global.interval_secs, 5),
     processIntervalSecs: positiveInt(global.process_interval_secs, 60),
-    retentionDays: positiveInt(global.retention_days, 30),
+    retentionDays: nonNegativeInt(global.retention_days, 0),
     topN: positiveInt(global.top_n_processes, 20),
     warnings,
     error: servers.length === 0 ? "配置中没有可用的服务器条目" : undefined,

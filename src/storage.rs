@@ -25,10 +25,13 @@ use chrono::Utc;
 
 use crate::model::Record;
 
-const FLUSH_INTERVAL: Duration = Duration::from_secs(30);
-const FLUSH_RECORDS: u64 = 200;
+const FLUSH_INTERVAL: Duration = Duration::from_secs(5);
+const FLUSH_RECORDS: u64 = 32;
 const MAX_CONSECUTIVE_FAILURES: u32 = 10;
 const PRUNE_INTERVAL: Duration = Duration::from_secs(24 * 3600);
+const SPACE_CHECK_INTERVAL: Duration = Duration::from_secs(30 * 60);
+const LOW_SPACE_BYTES: u64 = 10 * 1024 * 1024 * 1024;
+const LOW_SPACE_PERCENT: f64 = 5.0;
 
 /// UTC date directory name (`YYYY-MM-DD`) for a record timestamp.
 ///
@@ -57,7 +60,8 @@ fn parse_date_dir(name: &str) -> Option<chrono::NaiveDate> {
 }
 
 /// Deletes whole `{data_dir}/{YYYY-MM-DD}` directories whose date is
-/// strictly older than `now - retention_days` (UTC).
+/// strictly older than `now - retention_days` (UTC). `retention_days == 0`
+/// disables deletion (keep all history).
 ///
 /// Only directories whose name is a strict, valid date are candidates;
 /// everything else (other directories, stray files) is left untouched.
@@ -85,6 +89,9 @@ pub fn prune_excluding(
     now: DateTime<Utc>,
     skip: &std::collections::HashSet<String>,
 ) -> io::Result<u32> {
+    if retention_days == 0 {
+        return Ok(0);
+    }
     let cutoff = now.date_naive() - chrono::Duration::days(retention_days as i64);
     let today = now.date_naive().format("%Y-%m-%d").to_string();
     let mut removed = 0u32;
@@ -240,10 +247,33 @@ impl Storage {
     }
 }
 
+#[cfg(unix)]
+fn free_space(path: &std::path::Path) -> Option<(u64, u64)> {
+    use std::ffi::CString;
+    use std::os::unix::ffi::OsStrExt;
+    let c_path = CString::new(path.as_os_str().as_bytes()).ok()?;
+    let mut st: libc::statvfs = unsafe { std::mem::zeroed() };
+    if unsafe { libc::statvfs(c_path.as_ptr(), &mut st) } != 0 {
+        return None;
+    }
+    let block = if st.f_frsize > 0 {
+        st.f_frsize
+    } else {
+        st.f_bsize
+    } as u64;
+    Some((st.f_bavail as u64 * block, st.f_blocks as u64 * block))
+}
+
+#[cfg(not(unix))]
+fn free_space(_path: &std::path::Path) -> Option<(u64, u64)> {
+    None
+}
+
 fn run(rx: mpsc::Receiver<Record>, data_dir: PathBuf, retention_days: u32) {
     let mut store = Storage::new(data_dir, retention_days);
     store.prune();
     let mut last_prune = Instant::now();
+    let mut last_space_check = Instant::now();
     'drain: loop {
         match rx.recv_timeout(Duration::from_millis(100)) {
             Ok(rec) => {
@@ -285,6 +315,22 @@ fn run(rx: mpsc::Receiver<Record>, data_dir: PathBuf, retention_days: u32) {
         if last_prune.elapsed() >= PRUNE_INTERVAL {
             last_prune = Instant::now();
             store.prune();
+        }
+        if last_space_check.elapsed() >= SPACE_CHECK_INTERVAL {
+            last_space_check = Instant::now();
+            if let Some((free, total)) = free_space(&store.data_dir) {
+                if total > 0 {
+                    let pct = (free as f64 / total as f64) * 100.0;
+                    if free < LOW_SPACE_BYTES || pct < LOW_SPACE_PERCENT {
+                        log::warn!(
+                            "data volume low on space at {}: {:.1} GiB free ({:.1}%)",
+                            store.data_dir.display(),
+                            free as f64 / 1_073_741_824.0,
+                            pct
+                        );
+                    }
+                }
+            }
         }
     }
     // Final drain: flush everything so the last line on disk is complete.
@@ -538,6 +584,24 @@ mod tests {
         assert_eq!(removed, 1); // only 2026-10-16
         assert!(dir.join("2020-01-01").exists());
         assert!(!dir.join("2026-10-16").exists());
+        assert!(dir.join("2026-11-16").exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn prune_zero_retention_keeps_everything() {
+        let dir =
+            std::env::temp_dir().join(format!("ivitals-prune-keepall-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        for name in ["2020-01-01", "2026-11-16"] {
+            fs::create_dir_all(dir.join(name)).unwrap();
+        }
+        let now = chrono::DateTime::parse_from_rfc3339("2026-11-16T12:00:00Z")
+            .unwrap()
+            .with_timezone(&Utc);
+        assert_eq!(prune(&dir, 0, now).unwrap(), 0);
+        assert!(dir.join("2020-01-01").exists());
         assert!(dir.join("2026-11-16").exists());
         let _ = fs::remove_dir_all(&dir);
     }

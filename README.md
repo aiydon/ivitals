@@ -35,7 +35,7 @@ schema_version = 2
 interval_secs = 5          # metrics tick period (>= 2)
 process_interval_secs = 60 # process snapshot period (>= interval_secs)
 top_n_processes = 50       # per snapshot, by CPU then memory
-retention_days = 30        # whole UTC date dirs older than this are removed
+retention_days = 0         # 0 = keep all history; >0 removes older UTC date dirs
 data_dir = "data"          # relative to the working directory, or absolute
 log_level = "info"
 
@@ -144,10 +144,15 @@ data/
   array and the dashboard always renders the latest list.
 - The writer is a single thread; it rolls to a new directory at the UTC
   midnight crossing (derived from each record's `ts_ms`) and flushes
-  every 30 s or 200 records.
-- Retention: at startup and every 24 h, date directories strictly older
-  than `retention_days` are removed wholesale. Non-date entries are
-  never touched.
+  every 5 s or 32 records (plus on day roll and shutdown), keeping the
+  crash loss window small.
+- Retention: `retention_days = 0` (default) keeps all history forever.
+  With a positive value, startup/every 24 h removes UTC date directories
+  strictly older than the cutoff; non-date entries and open dates are
+  never touched. For long-running operations, keep 0 and snapshot/backup
+  `data/` independently (e.g. rsync/Btrfs/ZFS snapshots).
+- The writer checks the data filesystem every 30 minutes and warns when
+  free space drops below 10 GiB or 5%.
 
 ## Schema
 
@@ -281,11 +286,14 @@ Measured from the v2 run with per-core recorded every tick, all extras on
 | **Metrics total** | | **≈ 170 MB/day** |
 | Process snapshots (top 50 with user/cmdline/cwd) | ≈ 12–25 KB each | ≈ 18–36 MB/day/host |
 
-With `retention_days = 30`, expect roughly **9–10 GB** on disk for five
-hosts. The per-core vector and process command lines are the dominant
+With 15 hosts (9 Linux/local + 6 Windows), the current data volume is
+roughly **13 GB for a month** (~0.4 GB/day) and scales linearly with host
+count. The per-core vector and process command lines are the dominant
 costs; set `cpu_detail = false` if per-core history is not needed, or
 lower `top_n_processes`. Command lines may contain secrets, so protect
-the data directory accordingly.
+the data directory accordingly. Keep `retention_days = 0` for long-term
+retention and add external snapshots/backups; dashboard queries stream
+files and remain read-only.
 
 ## Downstream analysis
 

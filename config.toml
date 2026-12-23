@@ -18,7 +18,7 @@ schema_version = 2
 interval_secs = 5
 process_interval_secs = 60
 top_n_processes = 50
-retention_days = 30
+retention_days = 0 # 0 = keep all history; set >0 only for automatic deletion
 data_dir = "data"
 log_level = "info"
 # Python with pywinrm for Windows WinRM collection (make winrm-install)
