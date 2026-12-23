@@ -7,3 +7,6 @@ dashboard/ivitals.pid
 
 ivitals.log
 ivitals.pid
+.winrm-venv/
+__pycache__/
+*.pyc

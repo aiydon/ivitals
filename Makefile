@@ -5,7 +5,7 @@
 
 DASHBOARD := dashboard
 
-.PHONY: install dev build start start-bg stop clean collector-start collector-stop
+.PHONY: install dev build start start-bg stop clean collector-start collector-stop winrm-install
 
 install:
 	cd $(DASHBOARD) && bun install
@@ -45,5 +45,10 @@ collector-start:
 
 collector-stop:
 	@if [ -f ivitals.pid ]; then kill -INT $$(cat ivitals.pid) 2>/dev/null || true; rm -f ivitals.pid; fi
-	@for i in 1 2 3 4 5 6 7 8 9 10; do pgrep -f '^./target/release/ivitals$$' >/dev/null || break; sleep 0.3; done
+	@for i in $$(seq 1 40); do pgrep -f '^./target/release/ivitals$$' >/dev/null || break; sleep 0.25; done
 	@pgrep -f '^./target/release/ivitals$$' >/dev/null && echo "collector still running" || echo "collector stopped"
+
+# Python + pywinrm for Windows hosts (mode = "winrm"); passwords stay outside the repo.
+winrm-install:
+	uv venv .winrm-venv
+	uv pip install --python .winrm-venv/bin/python pywinrm
